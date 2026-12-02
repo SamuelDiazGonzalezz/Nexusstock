@@ -1,5 +1,6 @@
 package com.nexusstock.ui.chat
 
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +61,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
     LaunchedEffect(state.messages.size, state.isTyping) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
     }
+
 
     Column(Modifier.fillMaxSize().imePadding()) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {

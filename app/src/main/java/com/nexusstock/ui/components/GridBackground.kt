@@ -14,6 +14,7 @@ import com.nexusstock.ui.theme.NexusBlack
 import com.nexusstock.ui.theme.NexusBlue
 import com.nexusstock.ui.theme.NexusGrid
 
+
 /** Fondo negro con rejilla gris sutil y una línea azul brillante arriba (estilo de la marca). */
 @Composable
 fun GridBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
