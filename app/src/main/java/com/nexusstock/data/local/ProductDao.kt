@@ -8,6 +8,8 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+
+
 @Dao
 interface ProductDao {
 
@@ -19,6 +21,7 @@ interface ProductDao {
 
     @Query("SELECT * FROM products WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun getByName(name: String): ProductEntity?
+
 
     @Query("SELECT * FROM products WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
     suspend fun search(query: String): List<ProductEntity>

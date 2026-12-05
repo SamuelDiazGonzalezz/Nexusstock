@@ -17,18 +17,6 @@ Diseño moderno y minimalista: fondo negro con rejilla gris, acentos en azul el�
 
 Nexus envía tu mensaje a Groq junto con una lista de herramientas (`listar_productos`, `ajustar_stock`, `guardar_producto`, `eliminar_producto`, `stock_bajo`…). El modelo decide qué herramientas usar, la app las ejecuta contra la base de datos local y el modelo redacta la respuesta. Así entiende peticiones libres como *"entraron 20 cajas de cartón a 1,50 € y avísame de lo que haya que reponer"*.
 
-### Configurar la API key
-
-1. Crea una clave en [console.groq.com/keys](https://console.groq.com/keys).
-2. Añádela a `local.properties` (ese archivo no se sube a git):
-
-   ```properties
-   GROQ_API_KEY=gsk_tu_clave
-   ```
-
-3. Sincroniza Gradle y ejecuta la app. En el chat verás **IA · Groq** bajo el nombre de Nexus.
-
-> Aviso: en un prototipo la clave va dentro del APK y se puede extraer. Para publicar la app, pon la llamada a Groq en un backend propio.
 
 ### Modo básico (respaldo)
 
