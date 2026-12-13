@@ -34,6 +34,7 @@ import com.nexusstock.ui.components.NexusCard
 import com.nexusstock.ui.components.formatCompact
 import com.nexusstock.ui.components.formatCompactCurrency
 import com.nexusstock.ui.components.formatCurrency
+import com.nexusstock.ui.components.formatCurrencyNoCents
 import com.nexusstock.ui.components.formatFull
 import com.nexusstock.ui.theme.NexusWarning
 
@@ -66,7 +67,13 @@ fun DashboardScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Valor", formatCurrency(state.totalValue), Modifier.weight(1f), compactValue = formatCompactCurrency(state.totalValue))
+                StatCard(
+                    "Valor",
+                    formatCurrency(state.totalValue),
+                    Modifier.weight(1f),
+                    intermediateValue = formatCurrencyNoCents(state.totalValue),
+                    compactValue = formatCompactCurrency(state.totalValue)
+                )
                 StatCard("Stock bajo", state.lowStock.size.toString(), Modifier.weight(1f), highlight = state.lowStock.isNotEmpty())
             }
         }
@@ -112,7 +119,8 @@ private fun StatCard(
     value: String,
     modifier: Modifier = Modifier,
     highlight: Boolean = false,
-    compactValue: String = value
+    compactValue: String = value,
+    intermediateValue: String? = null
 ) {
     NexusCard(modifier) {
         Text(label.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -120,6 +128,7 @@ private fun StatCard(
         AdaptiveNumberText(
             full = value,
             compact = compactValue,
+            intermediate = intermediateValue,
             style = MaterialTheme.typography.titleLarge,
             color = if (highlight) NexusWarning else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
