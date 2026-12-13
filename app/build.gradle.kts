@@ -45,6 +45,10 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        // android.util.Log no existe en los tests de JVM: así sus llamadas no hacen fallar los tests.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
