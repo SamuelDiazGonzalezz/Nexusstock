@@ -10,12 +10,16 @@ import com.nexusstock.bot.RuleBasedNexus
 import com.nexusstock.data.local.NexusDatabase
 import com.nexusstock.data.repository.InventoryRepository
 import com.nexusstock.data.repository.InventoryRepositoryImpl
+import com.nexusstock.data.repository.SettingsRepository
+import com.nexusstock.data.repository.SettingsRepositoryImpl
 
 /** Inyección de dependencias manual: un único punto donde se crean las dependencias. */
 class AppContainer(context: Context) {
     private val database = NexusDatabase.create(context)
 
     val inventoryRepository: InventoryRepository = InventoryRepositoryImpl(database.productDao())
+
+    val settingsRepository: SettingsRepository = SettingsRepositoryImpl(context)
 
     val nexusBot: NexusBot = NexusBot(
         ai = BuildConfig.GROQ_API_KEY.takeIf { it.isNotBlank() }?.let { key ->
