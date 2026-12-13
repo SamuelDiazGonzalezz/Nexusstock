@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexusstock.bot.NexusBot
 import com.nexusstock.data.model.ChatMessage
+import com.nexusstock.data.model.Product
 import com.nexusstock.data.model.Sender
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +19,9 @@ data class ChatUiState(
     ),
     val input: String = "",
     val isTyping: Boolean = false,
-    val isAiEnabled: Boolean = false
+    val isAiEnabled: Boolean = false,
+    /** Producto con el que se ha abierto el chat desde el inventario, si lo hay. */
+    val focusedProduct: Product? = null
 )
 
 class ChatViewModel(private val bot: NexusBot) : ViewModel() {
@@ -27,6 +30,21 @@ class ChatViewModel(private val bot: NexusBot) : ViewModel() {
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     fun onInputChange(value: String) = _uiState.update { it.copy(input = value) }
+
+    /** Pone el chat en contexto de [product] para poder modificarlo rápidamente. */
+    fun focusProduct(product: Product) {
+        val summary = "Has abierto **${product.name}**: ${product.quantity} uds. (mínimo ${product.minStock}). " +
+            "¿Qué quieres cambiar?"
+        _uiState.update {
+            it.copy(
+                messages = it.messages + ChatMessage(text = summary, sender = Sender.NEXUS),
+                focusedProduct = product,
+                input = ""
+            )
+        }
+    }
+
+    fun clearFocusedProduct() = _uiState.update { it.copy(focusedProduct = null) }
 
     fun send(text: String = _uiState.value.input) {
         val message = text.trim()
