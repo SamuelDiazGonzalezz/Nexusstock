@@ -25,10 +25,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -36,6 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -57,6 +62,16 @@ private val suggestions = listOf("ayuda", "lista", "stock bajo", "añade 10 torn
 fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+
+    if (showSettings) {
+        AiSettingsDialog(
+            maskedApiKey = state.maskedApiKey,
+            onDismiss = { showSettings = false },
+            onSave = { viewModel.saveApiKey(it); showSettings = false },
+            onClear = { viewModel.clearApiKey(); showSettings = false }
+        )
+    }
 
     LaunchedEffect(state.messages.size, state.isTyping) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
@@ -69,7 +84,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
                 Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary) }
-            Column(Modifier.padding(start = 12.dp)) {
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text("Nexus", style = MaterialTheme.typography.titleLarge)
                 Text(
                     when {
@@ -80,6 +95,9 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            IconButton(onClick = { showSettings = true }) {
+                Icon(Icons.Outlined.Settings, contentDescription = "Ajustes de la IA")
             }
         }
 
