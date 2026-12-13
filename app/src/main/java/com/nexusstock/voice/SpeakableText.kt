@@ -1,0 +1,22 @@
+package com.nexusstock.voice
+
+private val listMarker = Regex("^([-*•]|\\d+[.)])\\s+")
+private val heading = Regex("^#+\\s*")
+private val endsSentence = Regex("[.!?:;…]$")
+
+/**
+ * Prepara una respuesta de Nexus para leerla en voz alta: quita el formato Markdown
+ * (negritas, viñetas, títulos, código) que el sintetizador leería literalmente y
+ * cierra cada línea con un punto para que haga una pausa entre ellas.
+ */
+fun String.toSpeakable(): String = lines()
+    .map { line ->
+        line.trim()
+            .replace(listMarker, "")
+            .replace(heading, "")
+            .replace("**", "")
+            .replace("`", "")
+            .trim()
+    }
+    .filter { it.isNotEmpty() }
+    .joinToString(" ") { if (endsSentence.containsMatchIn(it)) it else "$it." }
