@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nexusstock.bot.NexusBot
 import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Sender
+import com.nexusstock.voice.BargeInDetector
 import com.nexusstock.voice.SpeechError
 import com.nexusstock.voice.SpeechEvent
 import com.nexusstock.voice.SpeechRecognizerService
@@ -14,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -126,6 +128,7 @@ class ChatViewModel(
                     // Si no se oyó nada, se deja el texto que había antes de dictar.
                     Heard.Silence -> state.copy(input = base, voiceNotice = SpeechError.NO_MATCH.userMessage)
                     is Heard.Failure -> state.copy(input = base, voiceNotice = result.reason.userMessage)
+                    Heard.Stopped -> state.copy(input = base)
                 }.copy(voice = VoiceUiState())
             }
         }
@@ -137,16 +140,25 @@ class ChatViewModel(
         setVoice(VoiceUiState(mode = VoiceMode.CONVERSATION, phase = VoicePhase.LISTENING))
         voiceJob = viewModelScope.launch {
             var silences = 0
+            // Lo que el usuario dijo interrumpiendo a Nexus: se atiende sin volver a escuchar.
+            var interruption: Heard? = null
             while (true) {
-                updateVoice { it.copy(phase = VoicePhase.LISTENING, partial = "", level = 0f) }
-                when (val heard = listenOnce()) {
+                val heard = interruption ?: run {
+                    updateVoice { it.copy(phase = VoicePhase.LISTENING, partial = "", level = 0f) }
+                    listenOnce()
+                }
+                interruption = null
+                when (heard) {
                     is Heard.Text -> {
                         silences = 0
                         updateVoice { it.copy(phase = VoicePhase.THINKING, partial = "", level = 0f) }
                         val answer = submit(heard.text)?.await() ?: continue
-                        updateVoice { it.copy(phase = VoicePhase.SPEAKING) }
-                        synthesizer.speak(answer.toSpeakable())
+                        updateVoice { it.copy(phase = VoicePhase.SPEAKING, partial = "", level = 0f) }
+                        interruption = speakListening(answer.toSpeakable())
                     }
+
+                    // El usuario solo pidió que se callara: se le vuelve a escuchar.
+                    Heard.Stopped -> silences = 0
 
                     Heard.Silence -> if (++silences >= MAX_SILENCES) {
                         finishVoice(notice = "Modo conversación en pausa: no te he oído. Pulsa la onda para seguir.")
@@ -160,6 +172,34 @@ class ChatViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Lee la respuesta en voz alta sin dejar de escuchar, para que el usuario pueda cortar a Nexus
+     * hablando, como en una conversación. Devuelve lo que dijo el usuario si habló, o null si no.
+     */
+    private suspend fun speakListening(text: String): Heard? = coroutineScope {
+        val speech = launch {
+            synthesizer.speak(text)
+            // Terminó de hablar sin que le cortaran: el micrófono ya está abierto para la respuesta.
+            updateVoice { it.copy(phase = VoicePhase.LISTENING) }
+        }
+        val detector = BargeInDetector(text)
+        var heard: Heard? = null
+        // El reconocedor se cierra solo tras unos segundos; mientras Nexus siga hablando se vuelve a abrir.
+        while (heard == null && speech.isActive) {
+            val result = listenOnce(echo = detector, onUserSpeaks = {
+                speech.cancel()
+                updateVoice { it.copy(phase = VoicePhase.LISTENING) }
+            })
+            when (result) {
+                is Heard.Text, Heard.Stopped -> heard = result
+                is Heard.Failure -> break // si no se puede escuchar mientras habla, se le deja terminar
+                Heard.Silence -> if (speech.isActive) delay(RELISTEN_DELAY_MS)
+            }
+        }
+        if (heard != null) speech.cancel() else speech.join()
+        heard
     }
 
     /** Mientras Nexus habla, tocar el indicador le corta y vuelve a escuchar (control del usuario). */
@@ -197,13 +237,28 @@ class ChatViewModel(
         return true
     }
 
-    /** Escucha una frase completa y la devuelve, actualizando el estado mientras tanto. */
-    private suspend fun listenOnce(onPartial: (String) -> Unit = {}): Heard {
+    /**
+     * Escucha una frase completa y la devuelve, actualizando el estado mientras tanto.
+     *
+     * Con [echo], se está escuchando mientras Nexus habla: se ignora lo que sea eco de su voz
+     * y se llama a [onUserSpeaks] en cuanto el usuario dice algo de verdad.
+     */
+    private suspend fun listenOnce(
+        echo: BargeInDetector? = null,
+        onUserSpeaks: () -> Unit = {},
+        onPartial: (String) -> Unit = {}
+    ): Heard {
+        var userSpoke = echo == null
         val last = recognizer.listen()
             .onEach { event ->
                 when (event) {
-                    is SpeechEvent.Level -> updateVoice { it.copy(level = event.value) }
+                    is SpeechEvent.Level -> if (userSpoke) updateVoice { it.copy(level = event.value) }
                     is SpeechEvent.Partial -> {
+                        if (!userSpoke) {
+                            if (echo?.classify(event.text) == BargeInDetector.Kind.ECHO) return@onEach
+                            userSpoke = true
+                            onUserSpeaks()
+                        }
                         updateVoice { it.copy(partial = event.text) }
                         onPartial(event.text)
                     }
@@ -213,7 +268,16 @@ class ChatViewModel(
             }
             .firstOrNull { it is SpeechEvent.Final || it is SpeechEvent.Error }
         return when (last) {
-            is SpeechEvent.Final -> if (last.text.isBlank()) Heard.Silence else Heard.Text(last.text.trim())
+            is SpeechEvent.Final -> when {
+                last.text.isBlank() -> Heard.Silence
+                echo == null -> Heard.Text(last.text.trim())
+                else -> when (echo.classify(last.text)) {
+                    BargeInDetector.Kind.STOP -> Heard.Stopped
+                    BargeInDetector.Kind.ECHO -> if (userSpoke) Heard.Text(last.text.trim()) else Heard.Silence
+                    BargeInDetector.Kind.SPEECH -> Heard.Text(last.text.trim())
+                }
+            }
+
             is SpeechEvent.Error -> if (last.reason == SpeechError.NO_MATCH) Heard.Silence else Heard.Failure(last.reason)
             else -> Heard.Silence
         }
@@ -232,11 +296,17 @@ class ChatViewModel(
     private sealed interface Heard {
         data class Text(val text: String) : Heard
         data object Silence : Heard
+
+        /** El usuario cortó a Nexus sin pedir nada más ("para", "espera"…). */
+        data object Stopped : Heard
         data class Failure(val reason: SpeechError) : Heard
     }
 
     private companion object {
         /** Silencios seguidos antes de pausar el modo conversación, para no dejar el micrófono abierto. */
         const val MAX_SILENCES = 2
+
+        /** Pausa antes de reabrir el micrófono mientras Nexus sigue hablando. */
+        const val RELISTEN_DELAY_MS = 300L
     }
 }

@@ -59,6 +59,22 @@ class ChatViewModelTest {
         }
     }
 
+    /** Sintetizador que no termina de hablar hasta que le cortan, para probar las interrupciones. */
+    private class EndlessSynthesizer : SpeechSynthesizer {
+        val spoken = mutableListOf<String>()
+        var interrupted = 0
+        override suspend fun speak(text: String) {
+            spoken += text
+            try {
+                awaitCancellation()
+            } finally {
+                interrupted++
+            }
+        }
+
+        override fun stop() = Unit
+    }
+
     private val recognizer = FakeRecognizer()
     private val synthesizer = FakeSynthesizer()
     private val bot = NexusBot(ai = null, local = RuleBasedNexus(FakeRepository()))
@@ -146,6 +162,69 @@ class ChatViewModelTest {
 
         vm.stopVoice()
         assertEquals(VoiceMode.OFF, vm.uiState.value.voice.mode)
+    }
+
+    @Test
+    fun `hablar mientras Nexus habla le corta y atiende la nueva orden`() = runTest {
+        val endless = EndlessSynthesizer()
+        recognizer.enqueue(SpeechEvent.Final("añade 10 tornillos"))
+        // Mientras Nexus habla, el micrófono oye primero su eco y luego al usuario.
+        recognizer.enqueue(
+            SpeechEvent.Partial("hecho he añadido"),
+            SpeechEvent.Partial("cuántos tornillos"),
+            SpeechEvent.Final("cuántos tornillos hay")
+        )
+        val vm = ChatViewModel(bot, recognizer, endless)
+
+        vm.startConversation()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(1, endless.interrupted)
+        assertEquals("cuántos tornillos hay", state.messages[3].text)
+        assertEquals(Sender.USER, state.messages[3].sender)
+        assertEquals(Sender.NEXUS, state.messages.last().sender)
+        assertEquals(2, endless.spoken.size) // contesta a la segunda orden
+        assertEquals(VoicePhase.SPEAKING, state.voice.phase)
+
+        vm.stopVoice()
+    }
+
+    @Test
+    fun `el eco de su propia voz no corta a Nexus`() = runTest {
+        val endless = EndlessSynthesizer()
+        recognizer.enqueue(SpeechEvent.Final("añade 10 tornillos"))
+        recognizer.enqueue(SpeechEvent.Partial("hecho he añadido"), SpeechEvent.Final("hecho he añadido"))
+        val vm = ChatViewModel(bot, recognizer, endless)
+
+        vm.startConversation()
+        advanceUntilIdle()
+
+        assertEquals(0, endless.interrupted)
+        assertEquals(VoicePhase.SPEAKING, vm.uiState.value.voice.phase)
+        assertEquals("", vm.uiState.value.voice.partial)
+        assertEquals(3, vm.uiState.value.messages.size)
+
+        vm.stopVoice()
+    }
+
+    @Test
+    fun `decir para le calla sin enviar nada y vuelve a escuchar`() = runTest {
+        val endless = EndlessSynthesizer()
+        recognizer.enqueue(SpeechEvent.Final("añade 10 tornillos"))
+        recognizer.enqueue(SpeechEvent.Final("para"))
+        val vm = ChatViewModel(bot, recognizer, endless)
+
+        vm.startConversation()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(1, endless.interrupted)
+        assertEquals(3, state.messages.size)
+        assertEquals(VoicePhase.LISTENING, state.voice.phase)
+        assertEquals(VoiceMode.CONVERSATION, state.voice.mode)
+
+        vm.stopVoice()
     }
 
     @Test

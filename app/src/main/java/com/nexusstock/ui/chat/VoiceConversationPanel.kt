@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
  * Panel del modo conversación: sustituye al campo de texto mientras se habla con Nexus.
  * Muestra en qué fase está (escuchando, pensando, hablando), lo que se va entendiendo
  * y deja siempre a mano la salida (reglas de Shneiderman: feedback y control del usuario).
+ * Mientras Nexus habla, el micrófono sigue abierto para que el usuario pueda cortarle hablando.
  */
 @Composable
 fun VoiceConversationPanel(
@@ -54,7 +55,7 @@ fun VoiceConversationPanel(
     val status = when (voice.phase) {
         VoicePhase.LISTENING -> "Te escucho…"
         VoicePhase.THINKING -> "Nexus está pensando…"
-        VoicePhase.SPEAKING -> "Nexus habla · toca el círculo para interrumpir"
+        VoicePhase.SPEAKING -> "Nexus habla · interrúmpele hablando o tocando el círculo"
         VoicePhase.IDLE -> ""
     }
 
