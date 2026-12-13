@@ -33,6 +33,10 @@ class ChatViewModel(
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     init {
+        // Sin clave, Nexus avisa al entrar de dónde se configura la IA.
+        if (settings.groqApiKey.value.isBlank()) {
+            addNexusMessage("Ahora estoy en **modo básico**. Para que entienda peticiones libres con IA, añade tu clave de Groq en **ajustes** (⚙ arriba a la derecha).")
+        }
         // El estado de la IA sigue a la clave guardada en los ajustes.
         viewModelScope.launch {
             settings.groqApiKey.collect { key ->
