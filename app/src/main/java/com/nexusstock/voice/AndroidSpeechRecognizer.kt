@@ -81,7 +81,7 @@ class AndroidSpeechRecognizer(
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
         SpeechRecognizer.ERROR_SERVER -> SpeechError.NETWORK
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> SpeechError.BUSY
-        ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE -> SpeechError.UNAVAILABLE
+        ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE -> SpeechError.LANGUAGE_MISSING
         else -> SpeechError.OTHER
     }
 

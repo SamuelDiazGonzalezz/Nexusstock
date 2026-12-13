@@ -24,7 +24,8 @@ enum class SpeechError(val userMessage: String) {
     /** No se oyó nada o no se entendió. No es un fallo grave. */
     NO_MATCH("No te he entendido. Prueba otra vez."),
     NO_PERMISSION("Nexus necesita permiso de micrófono para escucharte. Puedes darlo en Ajustes > Aplicaciones > NexusStock."),
-    NETWORK("No hay conexión para reconocer la voz. Revisa tu red."),
+    NETWORK("Sin conexión a internet no puedo reconocer tu voz. Conéctate a una red Wi-Fi o activa los datos y vuelve a intentarlo."),
+    LANGUAGE_MISSING("Falta el paquete de voz en español. Añádelo en Ajustes > Sistema > Idiomas > Voz > Reconocimiento de voz en el dispositivo, o conéctate a internet."),
     BUSY("El micrófono está ocupado. Espera un momento y vuelve a intentarlo."),
     UNAVAILABLE("El reconocimiento de voz no está disponible en este dispositivo."),
     OTHER("No he podido escucharte. Vuelve a intentarlo.")
