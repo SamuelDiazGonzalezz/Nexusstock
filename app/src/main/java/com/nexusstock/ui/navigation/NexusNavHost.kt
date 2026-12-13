@@ -1,6 +1,7 @@
 package com.nexusstock.ui.navigation
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -80,7 +81,8 @@ fun NexusApp(navController: NavHostController = rememberNavController()) {
             NavHost(
                 navController = navController,
                 startDestination = Screen.Dashboard.route,
-                modifier = Modifier.padding(padding)
+                // Consumir los insets del Scaffold evita que imePadding() vuelva a sumar la barra inferior.
+                modifier = Modifier.padding(padding).consumeWindowInsets(padding)
             ) {
                 composable(Screen.Dashboard.route) { DashboardScreen(onOpenNexus = { navigate(Screen.Nexus) }) }
                 composable(Screen.Inventory.route) { InventoryScreen() }
