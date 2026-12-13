@@ -14,7 +14,10 @@ object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer { DashboardViewModel(app().container.inventoryRepository) }
         initializer { InventoryViewModel(app().container.inventoryRepository) }
-        initializer { ChatViewModel(app().container.nexusBot) }
+        initializer {
+            val container = app().container
+            ChatViewModel(container.nexusBot, container.speechRecognizer)
+        }
     }
 }
 
