@@ -11,12 +11,21 @@ Diseño moderno y minimalista: fondo negro con rejilla gris, acentos en azul el�
 - **Inicio**: resumen con número de productos, unidades totales, valor del inventario y productos con stock bajo.
 - **Inventario**: listado con búsqueda, alta y edición de productos y ajuste rápido de stock con los botones `+` / `−`.
 - **Nexus (chat)**: asistente con IA (Groq · `gpt-oss-120b`) que consulta y modifica el inventario mediante *tool calling*. Sin conexión o sin API key funciona en modo básico con reglas locales.
+- **Voz en el chat**: dictado con el micrófono y modo conversación manos libres en el que Nexus te escucha y responde en voz alta.
 - Persistencia local con Room: los datos se guardan en el dispositivo.
 
 ## Nexus con IA (Groq)
 
 Nexus envía tu mensaje a Groq junto con una lista de herramientas (`listar_productos`, `ajustar_stock`, `guardar_producto`, `eliminar_producto`, `stock_bajo`…). El modelo decide qué herramientas usar, la app las ejecuta contra la base de datos local y el modelo redacta la respuesta. Así entiende peticiones libres como *"entraron 20 cajas de cartón a 1,50 € y avísame de lo que haya que reponer"*.
 
+
+## Voz: dictado y modo conversación
+
+- **Dictado**: pulsa el micrófono del campo de texto y habla. La transcripción aparece en directo en el campo y puedes corregirla antes de enviarla. Vuelve a pulsarlo para parar.
+- **Modo conversación**: con el campo vacío, el botón de la onda abre el modo manos libres. Nexus escucha, ejecuta la orden, lee la respuesta en voz alta y vuelve a escuchar. Toca el círculo para interrumpirle mientras habla y pulsa *Terminar conversación* para salir. Si no oye nada dos veces seguidas, se pausa solo.
+- Usa el reconocimiento de voz (`SpeechRecognizer`) y la síntesis (`TextToSpeech`) que trae Android, en español, sin claves ni librerías extra. El permiso de micrófono se pide la primera vez que lo usas.
+- Si cortas la conversación mientras Nexus está pensando, la orden termina igualmente y la respuesta aparece en el chat, para no dejar el inventario a medias.
+- Arquitectura: el paquete `voice/` define las interfaces `SpeechRecognizerService` y `SpeechSynthesizer`, y sus adaptadores de Android (patrón Adapter). El `ChatViewModel` solo conoce las interfaces, por eso se prueba con dobles falsos.
 
 ### Modo básico (respaldo)
 
@@ -73,6 +82,7 @@ app/src/main/java/com/nexusstock/
 │   ├── InventoryTools.kt     # Herramientas que el modelo puede invocar
 │   ├── GroqClient.kt         # Llamada HTTP a la API de Groq
 │   └── RuleBasedNexus.kt     # Reglas locales sin conexión
+├── voice/                    # Micrófono y voz: interfaces y adaptadores de Android
 └── ui/
     ├── theme/                # Colores, tipografía y tema oscuro
     ├── components/           # Fondo con rejilla, tarjetas
@@ -94,7 +104,7 @@ Desde terminal:
 ./gradlew assembleDebug
 ```
 
-Tests del bot (reglas locales y bucle de herramientas con una API simulada):
+Tests del bot (reglas locales y bucle de herramientas con una API simulada) y del chat por voz (con reconocedor y sintetizador falsos):
 
 ```bash
 ./gradlew testDebugUnitTest
