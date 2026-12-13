@@ -91,9 +91,9 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
 
         val HELP = """
             Puedo ayudarte con esto:
-            • "añade 10 tornillos"
+            • "añade 10 productos"
             • "quita 3 tornillos"
-            • "cuántos tornillos hay"
+            • "cuántos productos hay"
             • "lista" o "stock bajo"
             • "busca torn"
             • "elimina tornillos"
