@@ -51,7 +51,7 @@ import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Sender
 import com.nexusstock.ui.AppViewModelProvider
 
-private val suggestions = listOf("ayuda", "lista", "stock bajo", "añade 10 productos", "cuántos productos hay")
+private val suggestions = listOf("ayuda", "lista", "stock bajo")
 
 @Composable
 fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
