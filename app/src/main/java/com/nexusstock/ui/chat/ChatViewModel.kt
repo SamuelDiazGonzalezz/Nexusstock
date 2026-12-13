@@ -12,6 +12,7 @@ import com.nexusstock.voice.SpeechRecognizerService
 import com.nexusstock.voice.SpeechSynthesizer
 import com.nexusstock.voice.toSpeakable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -179,7 +180,8 @@ class ChatViewModel(
      * hablando, como en una conversación. Devuelve lo que dijo el usuario si habló, o null si no.
      */
     private suspend fun speakListening(text: String): Heard? = coroutineScope {
-        val speech = launch {
+        // UNDISPATCHED: la voz empieza ya, antes de abrir el micrófono, y no puede quedarse sin arrancar.
+        val speech = launch(start = CoroutineStart.UNDISPATCHED) {
             synthesizer.speak(text)
             // Terminó de hablar sin que le cortaran: el micrófono ya está abierto para la respuesta.
             updateVoice { it.copy(phase = VoicePhase.LISTENING) }
