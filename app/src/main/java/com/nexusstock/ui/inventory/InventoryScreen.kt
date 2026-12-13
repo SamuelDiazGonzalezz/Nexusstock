@@ -91,7 +91,8 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
             product = state.editing,
             onDismiss = viewModel::closeEditor,
             onSave = { viewModel.save(it) },
-            onDelete = { viewModel.delete(it) }
+            onDelete = { viewModel.delete(it) },
+            errorMessage = state.editorError
         )
     }
 }

@@ -16,6 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nexusstock.data.model.Product
@@ -25,7 +28,8 @@ fun ProductEditorDialog(
     product: Product?,
     onDismiss: () -> Unit,
     onSave: (Product) -> Unit,
-    onDelete: (Product) -> Unit
+    onDelete: (Product) -> Unit,
+    errorMessage: String? = null
 ) {
     var name by remember { mutableStateOf(product?.name.orEmpty()) }
     var category by remember { mutableStateOf(product?.category ?: "General") }
@@ -46,6 +50,14 @@ fun ProductEditorDialog(
                     NumberField("Mínimo", minStock, { minStock = it }, Modifier.weight(1f))
                 }
                 NumberField("Precio (€)", price, { price = it }, Modifier.fillMaxWidth(), decimal = true)
+                if (errorMessage != null) {
+                    Text(
+                        errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
             }
         },
         confirmButton = {
