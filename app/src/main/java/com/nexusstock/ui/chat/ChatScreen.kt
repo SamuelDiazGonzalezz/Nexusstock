@@ -25,9 +25,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -48,15 +50,36 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.ChatMessage
+import com.nexusstock.data.model.Product
 import com.nexusstock.data.model.Sender
 import com.nexusstock.ui.AppViewModelProvider
 
 private val suggestions = listOf("ayuda", "lista", "stock bajo", "añade 10 tornillos", "cuántos tornillos hay")
 
+/** Atajos para modificar el producto abierto: los de cambio de stock solo rellenan el texto para ajustar la cantidad. */
+private data class ProductAction(val label: String, val sendNow: Boolean)
+
+private fun productActions(name: String) = listOf(
+    ProductAction("añade 1 $name", sendNow = false),
+    ProductAction("quita 1 $name", sendNow = false),
+    ProductAction("cuántos $name hay", sendNow = true)
+)
+
 @Composable
-fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
+fun ChatScreen(
+    product: Product? = null,
+    onProductConsumed: () -> Unit = {},
+    viewModel: ChatViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+
+    LaunchedEffect(product) {
+        if (product != null) {
+            viewModel.focusProduct(product)
+            onProductConsumed()
+        }
+    }
 
     LaunchedEffect(state.messages.size, state.isTyping) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
@@ -97,12 +120,31 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(suggestions) { suggestion ->
-                AssistChip(
-                    onClick = { viewModel.send(suggestion) },
-                    label = { Text(suggestion) },
-                    colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface)
-                )
+            val focused = state.focusedProduct
+            if (focused != null) {
+                item {
+                    FilterChip(
+                        selected = true,
+                        onClick = viewModel::clearFocusedProduct,
+                        label = { Text(focused.name) },
+                        trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Quitar producto", Modifier.size(18.dp)) }
+                    )
+                }
+                items(productActions(focused.name)) { action ->
+                    AssistChip(
+                        onClick = { if (action.sendNow) viewModel.send(action.label) else viewModel.onInputChange(action.label) },
+                        label = { Text(action.label) },
+                        colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface)
+                    )
+                }
+            } else {
+                items(suggestions) { suggestion ->
+                    AssistChip(
+                        onClick = { viewModel.send(suggestion) },
+                        label = { Text(suggestion) },
+                        colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface)
+                    )
+                }
             }
         }
 
