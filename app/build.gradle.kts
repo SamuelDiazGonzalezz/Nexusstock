@@ -1,14 +1,7 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
-}
-
-// La API key de Groq se lee de local.properties (no se sube a git).
-val localProperties = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -24,7 +17,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "GROQ_API_KEY", "\"${localProperties.getProperty("GROQ_API_KEY", "")}\"")
+        // La API key de Groq no se compila en el APK: el usuario la introduce en los ajustes de Nexus.
         buildConfigField("String", "GROQ_MODEL", "\"openai/gpt-oss-120b\"")
     }
 
