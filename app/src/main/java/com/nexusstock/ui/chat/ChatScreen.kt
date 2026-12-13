@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -92,7 +93,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
         }
     }
 
-    // No se deja el micrófono abierto al salir de la pantalla o de la app.
+    // No se deja el micrófono abierto ni a Nexus hablando al salir de la pantalla o de la app.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.stopVoice() }
     DisposableEffect(Unit) { onDispose { viewModel.stopVoice() } }
 
@@ -112,6 +113,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
                 Text(
                     when {
                         state.voice.phase == VoicePhase.LISTENING -> "escuchando…"
+                        state.voice.phase == VoicePhase.SPEAKING -> "hablando…"
                         state.isTyping -> "escribiendo…"
                         state.isAiEnabled -> "IA · Groq"
                         else -> "Modo básico (sin API key)"
@@ -136,62 +138,79 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
             VoiceNotice(notice, onDismiss = viewModel::dismissVoiceNotice)
         }
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(suggestions) { suggestion ->
-                AssistChip(
-                    onClick = {
-                        viewModel.stopVoice()
-                        viewModel.send(suggestion)
-                    },
-                    label = { Text(suggestion) },
-                    colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface)
-                )
-            }
-        }
-
-        val dictating = state.voice.mode == VoiceMode.DICTATION
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = state.input,
-                onValueChange = viewModel::onInputChange,
-                modifier = Modifier.weight(1f),
-                // Mientras se dicta, el texto lo escribe la voz; después se puede corregir a mano.
-                readOnly = dictating,
-                placeholder = { Text(if (dictating) "Te escucho…" else "Pídele algo a Nexus…") },
-                trailingIcon = if (state.isVoiceAvailable) {
-                    {
-                        IconButton(
-                            onClick = { if (dictating) viewModel.toggleDictation() else withMicPermission(viewModel::toggleDictation) },
-                            enabled = !state.isTyping
-                        ) {
-                            Icon(
-                                if (dictating) Icons.Filled.Mic else Icons.Outlined.Mic,
-                                contentDescription = if (dictating) "Detener dictado" else "Dictar mensaje",
-                                tint = if (dictating) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else null,
-                shape = RoundedCornerShape(24.dp),
-                maxLines = 4,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { viewModel.send() }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface
-                )
+        if (state.voice.mode == VoiceMode.CONVERSATION) {
+            VoiceConversationPanel(
+                voice = state.voice,
+                onInterrupt = viewModel::interruptSpeech,
+                onStop = viewModel::stopVoice
             )
-            FilledIconButton(
-                onClick = {
-                    if (dictating) viewModel.stopVoice()
-                    viewModel.send()
-                },
-                enabled = state.input.isNotBlank() && !state.isTyping,
-                modifier = Modifier.padding(start = 8.dp).size(52.dp)
-            ) { Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Enviar") }
+        } else {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(suggestions) { suggestion ->
+                    AssistChip(
+                        onClick = {
+                            viewModel.stopVoice()
+                            viewModel.send(suggestion)
+                        },
+                        label = { Text(suggestion) },
+                        colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface)
+                    )
+                }
+            }
+
+            val dictating = state.voice.mode == VoiceMode.DICTATION
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = state.input,
+                    onValueChange = viewModel::onInputChange,
+                    modifier = Modifier.weight(1f),
+                    // Mientras se dicta, el texto lo escribe la voz; después se puede corregir a mano.
+                    readOnly = dictating,
+                    placeholder = { Text(if (dictating) "Te escucho…" else "Pídele algo a Nexus…") },
+                    trailingIcon = if (state.isVoiceAvailable) {
+                        {
+                            IconButton(
+                                onClick = { if (dictating) viewModel.toggleDictation() else withMicPermission(viewModel::toggleDictation) },
+                                enabled = !state.isTyping
+                            ) {
+                                Icon(
+                                    if (dictating) Icons.Filled.Mic else Icons.Outlined.Mic,
+                                    contentDescription = if (dictating) "Detener dictado" else "Dictar mensaje",
+                                    tint = if (dictating) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else null,
+                    shape = RoundedCornerShape(24.dp),
+                    maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { viewModel.send() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+                // Como en otros asistentes: con el campo vacío, el botón abre el modo conversación.
+                if (state.input.isBlank() && state.isVoiceAvailable && !dictating) {
+                    FilledIconButton(
+                        onClick = { withMicPermission(viewModel::startConversation) },
+                        enabled = !state.isTyping,
+                        modifier = Modifier.padding(start = 8.dp).size(52.dp)
+                    ) { Icon(Icons.Outlined.GraphicEq, contentDescription = "Iniciar modo conversación") }
+                } else {
+                    FilledIconButton(
+                        onClick = {
+                            if (dictating) viewModel.stopVoice()
+                            viewModel.send()
+                        },
+                        enabled = state.input.isNotBlank() && !state.isTyping,
+                        modifier = Modifier.padding(start = 8.dp).size(52.dp)
+                    ) { Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Enviar") }
+                }
+            }
         }
     }
 }

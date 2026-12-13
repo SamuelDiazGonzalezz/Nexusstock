@@ -7,17 +7,23 @@ import com.nexusstock.data.model.Sender
 import com.nexusstock.voice.SpeechError
 import com.nexusstock.voice.SpeechEvent
 import com.nexusstock.voice.SpeechRecognizerService
+import com.nexusstock.voice.SpeechSynthesizer
+import com.nexusstock.voice.toSpeakable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -41,10 +47,23 @@ class ChatViewModelTest {
         }
     }
 
+    private class FakeSynthesizer : SpeechSynthesizer {
+        val spoken = mutableListOf<String>()
+        var stops = 0
+        override suspend fun speak(text: String) {
+            spoken += text
+        }
+
+        override fun stop() {
+            stops++
+        }
+    }
+
     private val recognizer = FakeRecognizer()
+    private val synthesizer = FakeSynthesizer()
     private val bot = NexusBot(ai = null, local = RuleBasedNexus(FakeRepository()))
 
-    private fun viewModel(rec: FakeRecognizer = recognizer) = ChatViewModel(bot, rec)
+    private fun viewModel(rec: FakeRecognizer = recognizer) = ChatViewModel(bot, rec, synthesizer)
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -102,6 +121,86 @@ class ChatViewModelTest {
 
         assertEquals("hola", vm.uiState.value.input)
         assertEquals(SpeechError.NO_MATCH.userMessage, vm.uiState.value.voiceNotice)
+    }
+
+    // --- Modo conversación ---
+
+    @Test
+    fun `la conversacion envia lo que oye, lo lee en voz alta y vuelve a escuchar`() = runTest {
+        recognizer.enqueue(SpeechEvent.Final("añade 10 tornillos"))
+        val vm = viewModel()
+
+        vm.startConversation()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals("añade 10 tornillos", state.messages[1].text)
+        assertEquals(Sender.USER, state.messages[1].sender)
+        val answer = state.messages.last()
+        assertEquals(Sender.NEXUS, answer.sender)
+        assertEquals(listOf(answer.text.toSpeakable()), synthesizer.spoken)
+        assertFalse(synthesizer.spoken.single().contains("**"))
+        assertEquals(VoiceMode.CONVERSATION, state.voice.mode)
+        assertEquals(VoicePhase.LISTENING, state.voice.phase)
+        assertEquals(2, recognizer.listens)
+
+        vm.stopVoice()
+        assertEquals(VoiceMode.OFF, vm.uiState.value.voice.mode)
+    }
+
+    @Test
+    fun `la conversacion se pausa tras dos silencios seguidos`() = runTest {
+        recognizer.enqueue(SpeechEvent.Error(SpeechError.NO_MATCH))
+        recognizer.enqueue(SpeechEvent.Final(""))
+        val vm = viewModel()
+
+        vm.startConversation()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(VoiceMode.OFF, state.voice.mode)
+        assertNotNull(state.voiceNotice)
+        assertEquals(1, state.messages.size)
+    }
+
+    @Test
+    fun `un error de red termina la conversacion con un aviso claro`() = runTest {
+        recognizer.enqueue(SpeechEvent.Error(SpeechError.NETWORK))
+        val vm = viewModel()
+
+        vm.startConversation()
+
+        assertEquals(VoiceMode.OFF, vm.uiState.value.voice.mode)
+        assertEquals(SpeechError.NETWORK.userMessage, vm.uiState.value.voiceNotice)
+    }
+
+    @Test
+    fun `terminar mientras Nexus piensa no pierde la respuesta ni la lee`() = runTest {
+        recognizer.enqueue(SpeechEvent.Final("lista"))
+        val vm = viewModel()
+
+        vm.startConversation()
+        assertEquals(VoicePhase.THINKING, vm.uiState.value.voice.phase)
+        vm.stopVoice()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(VoiceMode.OFF, state.voice.mode)
+        assertFalse(state.isTyping)
+        assertEquals(Sender.NEXUS, state.messages.last().sender)
+        assertTrue(synthesizer.spoken.isEmpty())
+    }
+
+    @Test
+    fun `sin reconocimiento de voz en el dispositivo se avisa y no se escucha`() = runTest {
+        val unavailable = FakeRecognizer(isAvailable = false)
+        val vm = viewModel(unavailable)
+
+        vm.startConversation()
+
+        assertEquals(VoiceMode.OFF, vm.uiState.value.voice.mode)
+        assertEquals(SpeechError.UNAVAILABLE.userMessage, vm.uiState.value.voiceNotice)
+        assertEquals(0, unavailable.listens)
     }
 
     @Test

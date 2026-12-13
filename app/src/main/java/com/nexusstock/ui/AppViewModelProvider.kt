@@ -16,7 +16,7 @@ object AppViewModelProvider {
         initializer { InventoryViewModel(app().container.inventoryRepository) }
         initializer {
             val container = app().container
-            ChatViewModel(container.nexusBot, container.speechRecognizer)
+            ChatViewModel(container.nexusBot, container.speechRecognizer, container.speechSynthesizer)
         }
     }
 }
