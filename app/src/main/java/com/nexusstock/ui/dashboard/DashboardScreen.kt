@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -23,11 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nexusstock.data.model.Product
 import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.components.NexusCard
 import com.nexusstock.ui.theme.NexusWarning
@@ -37,6 +40,7 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(
     onOpenNexus: () -> Unit,
+    onOpenInventory: () -> Unit,
     viewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,14 +104,34 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(state.lowStock, key = { it.id }) { product ->
-                    NexusCard(Modifier.fillMaxWidth()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(product.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Text("${product.quantity} / ${product.minStock}", color = NexusWarning)
-                        }
-                    }
+                    LowStockCard(product = product, onClick = onOpenInventory)
                 }
             }
+        }
+    }
+}
+
+/** Producto por debajo del mínimo. Al pulsarlo se abre la pantalla de Inventario. */
+@Composable
+private fun LowStockCard(product: Product, onClick: () -> Unit) {
+    NexusCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription =
+                    "${product.name}: ${product.quantity} de ${product.minStock} unidades mínimas. Ver en Inventario"
+            },
+        onClick = onClick
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(product.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text("${product.quantity} / ${product.minStock}", color = NexusWarning)
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp)
+            )
         }
     }
 }

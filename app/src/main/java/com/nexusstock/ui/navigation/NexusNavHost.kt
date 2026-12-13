@@ -82,7 +82,12 @@ fun NexusApp(navController: NavHostController = rememberNavController()) {
                 startDestination = Screen.Dashboard.route,
                 modifier = Modifier.padding(padding)
             ) {
-                composable(Screen.Dashboard.route) { DashboardScreen(onOpenNexus = { navigate(Screen.Nexus) }) }
+                composable(Screen.Dashboard.route) {
+                    DashboardScreen(
+                        onOpenNexus = { navigate(Screen.Nexus) },
+                        onOpenInventory = { navigate(Screen.Inventory) }
+                    )
+                }
                 composable(Screen.Inventory.route) { InventoryScreen() }
                 composable(Screen.Nexus.route) { ChatScreen() }
             }
