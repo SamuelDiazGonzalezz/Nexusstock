@@ -17,6 +17,15 @@ Diseño moderno y minimalista: fondo negro con rejilla gris, acentos en azul el�
 
 Nexus envía tu mensaje a Groq junto con una lista de herramientas (`listar_productos`, `ajustar_stock`, `guardar_producto`, `eliminar_producto`, `stock_bajo`…). El modelo decide qué herramientas usar, la app las ejecuta contra la base de datos local y el modelo redacta la respuesta. Así entiende peticiones libres como *"entraron 20 cajas de cartón a 1,50 € y avísame de lo que haya que reponer"*.
 
+### Configurar la clave de Groq
+
+La clave no va dentro del APK. Cada usuario la introduce desde la app:
+
+1. Crear una clave gratuita en [console.groq.com/keys](https://console.groq.com/keys).
+2. En la pestaña **Nexus**, pulsar el icono de ajustes (⚙) y pegar la clave.
+3. Pulsar **Guardar**. Nexus pasa a modo IA al momento; desde el mismo menú se puede cambiar o borrar.
+
+La clave se guarda en las preferencias privadas de la app (`nexus_settings`) y se excluye de las copias de seguridad de Android.
 
 ### Modo básico (respaldo)
 
@@ -66,7 +75,7 @@ app/src/main/java/com/nexusstock/
 ├── data/
 │   ├── model/                # Product, ChatMessage
 │   ├── local/                # Room: entidad, DAO y base de datos
-│   └── repository/           # InventoryRepository + implementación
+│   └── repository/           # Inventario y ajustes (clave de Groq) + implementaciones
 ├── bot/
 │   ├── NexusBot.kt           # Elige IA o modo básico (respaldo)
 │   ├── GroqNexus.kt          # Conversación con Groq + bucle de herramientas
@@ -79,7 +88,7 @@ app/src/main/java/com/nexusstock/
     ├── navigation/           # NavHost + barra inferior
     ├── dashboard/            # Pantalla de inicio
     ├── inventory/            # Listado y editor de productos
-    └── chat/                 # Chat con Nexus
+    └── chat/                 # Chat con Nexus y ajustes de la IA
 ```
 
 ## Cómo ejecutarlo
@@ -102,7 +111,7 @@ Tests del bot (reglas locales y bucle de herramientas con una API simulada):
 
 ## Próximos pasos
 
-- Mover la llamada a Groq a un backend para no incluir la API key en el APK.
+- Mover la llamada a Groq a un backend para que el usuario no tenga que aportar su propia clave.
 - Guardar el historial del chat.
 - Categorías y filtros avanzados.
 - Lectura de códigos de barras.
