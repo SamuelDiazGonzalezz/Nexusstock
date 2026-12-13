@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copia en la nube y traspaso entre dispositivos (Android 12+): la clave de Groq no se copia. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="nexus_settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="nexus_settings.xml" />
+    </device-transfer>
+</data-extraction-rules>
