@@ -7,6 +7,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
+import com.nexusstock.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,8 @@ class AndroidSpeechRecognizer(
 
     override fun listen(): Flow<SpeechEvent> = callbackFlow {
         val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+        // Si el reconocedor ya terminó, no se le cancela: daría "not connected to the recognition service".
+        var finished = false
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 trySend(SpeechEvent.Ready)
@@ -38,15 +41,22 @@ class AndroidSpeechRecognizer(
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
-                partialResults.bestText()?.let { trySend(SpeechEvent.Partial(it)) }
+                partialResults.bestText()?.let {
+                    if (BuildConfig.DEBUG) Log.d(TAG, "Parcial: $it")
+                    trySend(SpeechEvent.Partial(it))
+                }
             }
 
             override fun onResults(results: Bundle?) {
-                trySend(SpeechEvent.Final(results.bestText().orEmpty()))
+                finished = true
+                val text = results.bestText().orEmpty()
+                if (BuildConfig.DEBUG) Log.d(TAG, "Final: $text")
+                trySend(SpeechEvent.Final(text))
                 close()
             }
 
             override fun onError(error: Int) {
+                finished = true
                 val reason = error.toSpeechError()
                 if (reason != SpeechError.NO_MATCH) Log.w(TAG, "Error de reconocimiento $error ($reason)")
                 trySend(SpeechEvent.Error(reason))
@@ -67,7 +77,7 @@ class AndroidSpeechRecognizer(
         recognizer.startListening(intent)
 
         awaitClose {
-            recognizer.cancel()
+            if (!finished) recognizer.cancel()
             recognizer.destroy()
         }
     }.flowOn(Dispatchers.Main.immediate) // SpeechRecognizer solo se puede usar desde el hilo principal

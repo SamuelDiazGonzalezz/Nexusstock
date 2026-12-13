@@ -261,8 +261,10 @@ class ChatViewModel(
                             userSpoke = true
                             onUserSpeaks()
                         }
-                        updateVoice { it.copy(partial = event.text) }
-                        onPartial(event.text)
+                        // Mientras Nexus habla, se muestra solo lo que dice el usuario, sin el eco.
+                        val text = echo?.userPart(event.text) ?: event.text
+                        updateVoice { it.copy(partial = text) }
+                        onPartial(text)
                     }
 
                     else -> Unit
@@ -275,14 +277,20 @@ class ChatViewModel(
                 echo == null -> Heard.Text(last.text.trim())
                 else -> when (echo.classify(last.text)) {
                     BargeInDetector.Kind.STOP -> Heard.Stopped
-                    BargeInDetector.Kind.ECHO -> if (userSpoke) Heard.Text(last.text.trim()) else Heard.Silence
-                    BargeInDetector.Kind.SPEECH -> Heard.Text(last.text.trim())
+                    BargeInDetector.Kind.ECHO -> if (userSpoke) userOrder(echo, last.text) else Heard.Silence
+                    BargeInDetector.Kind.SPEECH -> userOrder(echo, last.text)
                 }
             }
 
             is SpeechEvent.Error -> if (last.reason == SpeechError.NO_MATCH) Heard.Silence else Heard.Failure(last.reason)
             else -> Heard.Silence
         }
+    }
+
+    /** La orden del usuario sin el eco de Nexus que se coló delante; si solo pidió silencio, nada. */
+    private fun userOrder(echo: BargeInDetector, transcript: String): Heard {
+        val order = echo.userPart(transcript)
+        return if (echo.classify(order) == BargeInDetector.Kind.STOP) Heard.Stopped else Heard.Text(order)
     }
 
     private fun finishVoice(notice: String?) {
