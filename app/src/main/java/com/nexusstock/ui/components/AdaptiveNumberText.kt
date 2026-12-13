@@ -14,7 +14,8 @@ import androidx.compose.material3.Text
 
 /**
  * Muestra [full] si cabe en una sola línea con el ancho disponible; si no cabe
- * (pantalla estrecha, fuente grande de accesibilidad...), muestra [compact].
+ * (pantalla estrecha, fuente grande de accesibilidad...), prueba [intermediate]
+ * (por ejemplo el importe sin céntimos) y, si tampoco cabe, muestra [compact].
  * Así en pantallas anchas se ve "1.000.000" y en las estrechas "1M".
  */
 @Composable
@@ -25,16 +26,19 @@ fun AdaptiveNumberText(
     color: Color,
     modifier: Modifier = Modifier,
     textAlign: TextAlign? = null,
-    contentAlignment: Alignment = Alignment.TopStart
+    contentAlignment: Alignment = Alignment.TopStart,
+    intermediate: String? = null
 ) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier, contentAlignment = contentAlignment) {
         val maxWidth = constraints.maxWidth
-        val fits = remember(full, style, maxWidth) {
-            measurer.measure(full, style = style, softWrap = false, maxLines = 1).size.width <= maxWidth
+        val shown = remember(full, intermediate, compact, style, maxWidth) {
+            listOfNotNull(full, intermediate).firstOrNull {
+                measurer.measure(it, style = style, softWrap = false, maxLines = 1).size.width <= maxWidth
+            } ?: compact
         }
         Text(
-            if (fits) full else compact,
+            shown,
             style = style,
             color = color,
             textAlign = textAlign,

@@ -42,4 +42,11 @@ class CompactNumberTest {
     fun `numero completo lleva separador de miles`() {
         assertEquals("1.000.000", formatFull(1_000_000))
     }
+
+    @Test
+    fun `importes en euros completos, sin centimos y compactos`() {
+        assertEquals("10.405.315 €", formatCurrencyNoCents(10_405_315.0).replace('\u00A0', ' '))
+        assertEquals("10,4M €", formatCompactCurrency(10_405_315.0))
+        assertEquals("999,00 €", formatCurrency(999.0).replace('\u00A0', ' '))
+    }
 }

@@ -41,6 +41,10 @@ fun formatFull(value: Int): String = formatFull(value.toLong())
 /** Importe completo en euros: 1234.5 -> "1.234,50 €". */
 fun formatCurrency(value: Double): String = NumberFormat.getCurrencyInstance(spanish).format(value)
 
+/** Importe en euros sin céntimos: 10405315.0 -> "10.405.315 €". */
+fun formatCurrencyNoCents(value: Double): String =
+    NumberFormat.getCurrencyInstance(spanish).apply { maximumFractionDigits = 0 }.format(value)
+
 /** Importe en euros abreviado: 5200000.0 -> "5,2M €"; por debajo de 1.000 € se deja completo. */
 fun formatCompactCurrency(value: Double): String =
     if (value >= 1_000) "${formatCompact(value.toLong())} €" else formatCurrency(value)
