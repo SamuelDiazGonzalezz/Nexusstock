@@ -18,6 +18,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,6 +31,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.nexusstock.data.model.Product
 import com.nexusstock.ui.chat.ChatScreen
 import com.nexusstock.ui.components.GridBackground
 import com.nexusstock.ui.dashboard.DashboardScreen
@@ -43,6 +47,8 @@ enum class Screen(val route: String, val label: String, val icon: ImageVector) {
 fun NexusApp(navController: NavHostController = rememberNavController()) {
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
+    // Producto que el inventario quiere abrir en el chat; Nexus lo recoge al mostrarse.
+    var productForChat by remember { mutableStateOf<Product?>(null) }
 
     fun navigate(screen: Screen) = navController.navigate(screen.route) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -83,8 +89,15 @@ fun NexusApp(navController: NavHostController = rememberNavController()) {
                 modifier = Modifier.padding(padding)
             ) {
                 composable(Screen.Dashboard.route) { DashboardScreen(onOpenNexus = { navigate(Screen.Nexus) }) }
-                composable(Screen.Inventory.route) { InventoryScreen() }
-                composable(Screen.Nexus.route) { ChatScreen() }
+                composable(Screen.Inventory.route) {
+                    InventoryScreen(onOpenInChat = { product ->
+                        productForChat = product
+                        navigate(Screen.Nexus)
+                    })
+                }
+                composable(Screen.Nexus.route) {
+                    ChatScreen(product = productForChat, onProductConsumed = { productForChat = null })
+                }
             }
         }
     }

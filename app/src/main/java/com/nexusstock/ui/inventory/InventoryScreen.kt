@@ -37,7 +37,10 @@ import com.nexusstock.ui.components.NexusCard
 import com.nexusstock.ui.theme.NexusWarning
 
 @Composable
-fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
+fun InventoryScreen(
+    onOpenInChat: (Product) -> Unit = {},
+    viewModel: InventoryViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
 
@@ -91,7 +94,11 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
             product = state.editing,
             onDismiss = viewModel::closeEditor,
             onSave = { viewModel.save(it) },
-            onDelete = { viewModel.delete(it) }
+            onDelete = { viewModel.delete(it) },
+            onOpenInChat = {
+                viewModel.closeEditor()
+                onOpenInChat(it)
+            }
         )
     }
 }
