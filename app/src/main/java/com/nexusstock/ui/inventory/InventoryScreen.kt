@@ -2,6 +2,7 @@ package com.nexusstock.ui.inventory
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.Product
 import com.nexusstock.ui.AppViewModelProvider
+import com.nexusstock.ui.components.AdaptiveNumberText
 import com.nexusstock.ui.components.NexusCard
 import com.nexusstock.ui.components.formatCompact
 import com.nexusstock.ui.components.formatFull
@@ -103,30 +105,35 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
 @Composable
 private fun ProductRow(product: Product, onClick: () -> Unit, onIncrease: () -> Unit, onDecrease: () -> Unit) {
     NexusCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(product.name, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    product.category,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+        BoxWithConstraints {
+            // La cantidad puede ocupar como mucho un tercio de la tarjeta; si la cifra
+            // completa no cabe ahí, se abrevia (1.000.000 -> 1M) en vez de partirse en líneas.
+            val maxQuantityWidth = maxWidth / 3
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(product.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        product.category,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onDecrease) { Icon(Icons.Outlined.Remove, contentDescription = "Restar") }
+                AdaptiveNumberText(
+                    full = formatFull(product.quantity),
+                    compact = formatCompact(product.quantity),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (product.isLowStock) NexusWarning else MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    contentAlignment = Alignment.Center,
+                    // TalkBack lee la cantidad exacta aunque en pantalla se vea abreviada (WCAG 1.1.1)
+                    modifier = Modifier
+                        .widthIn(min = 44.dp, max = maxQuantityWidth)
+                        .semantics { contentDescription = "${formatFull(product.quantity)} unidades" }
                 )
-            }
-            IconButton(onClick = onDecrease) { Icon(Icons.Outlined.Remove, contentDescription = "Restar") }
-            Text(
-                formatCompact(product.quantity),
-                style = MaterialTheme.typography.titleLarge,
-                color = if (product.isLowStock) NexusWarning else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
-                // TalkBack lee la cantidad exacta aunque en pantalla se vea abreviada (WCAG 1.1.1)
-                modifier = Modifier
-                    .widthIn(min = 44.dp)
-                    .semantics { contentDescription = "${formatFull(product.quantity)} unidades" }
-            )
-            IconButton(onClick = onIncrease) {
-                Icon(Icons.Outlined.Add, contentDescription = "Sumar", tint = MaterialTheme.colorScheme.primary)
+                IconButton(onClick = onIncrease) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Sumar", tint = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }
