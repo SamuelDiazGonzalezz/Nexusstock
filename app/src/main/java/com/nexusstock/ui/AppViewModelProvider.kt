@@ -1,6 +1,7 @@
 package com.nexusstock.ui
 
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -13,7 +14,7 @@ import com.nexusstock.ui.inventory.InventoryViewModel
 object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer { DashboardViewModel(app().container.inventoryRepository) }
-        initializer { InventoryViewModel(app().container.inventoryRepository) }
+        initializer { InventoryViewModel(app().container.inventoryRepository, createSavedStateHandle()) }
         initializer { ChatViewModel(app().container.nexusBot) }
     }
 }

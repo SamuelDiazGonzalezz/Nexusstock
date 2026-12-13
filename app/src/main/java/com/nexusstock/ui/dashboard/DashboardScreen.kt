@@ -40,7 +40,7 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(
     onOpenNexus: () -> Unit,
-    onOpenInventory: () -> Unit,
+    onOpenProduct: (productId: Long) -> Unit,
     viewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -104,14 +104,14 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(state.lowStock, key = { it.id }) { product ->
-                    LowStockCard(product = product, onClick = onOpenInventory)
+                    LowStockCard(product = product, onClick = { onOpenProduct(product.id) })
                 }
             }
         }
     }
 }
 
-/** Producto por debajo del mínimo. Al pulsarlo se abre la pantalla de Inventario. */
+/** Producto por debajo del mínimo. Al pulsarlo se abre su editor en Inventario. */
 @Composable
 private fun LowStockCard(product: Product, onClick: () -> Unit) {
     NexusCard(
@@ -119,7 +119,7 @@ private fun LowStockCard(product: Product, onClick: () -> Unit) {
             .fillMaxWidth()
             .semantics {
                 contentDescription =
-                    "${product.name}: ${product.quantity} de ${product.minStock} unidades mínimas. Ver en Inventario"
+                    "${product.name}: ${product.quantity} de ${product.minStock} unidades mínimas. Editar en Inventario"
             },
         onClick = onClick
     ) {

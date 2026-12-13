@@ -24,25 +24,33 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.nexusstock.ui.chat.ChatScreen
 import com.nexusstock.ui.components.GridBackground
 import com.nexusstock.ui.dashboard.DashboardScreen
 import com.nexusstock.ui.inventory.InventoryScreen
+import com.nexusstock.ui.inventory.NO_PRODUCT
+import com.nexusstock.ui.inventory.PRODUCT_ID_ARG
 
 enum class Screen(val route: String, val label: String, val icon: ImageVector) {
     Dashboard("dashboard", "Inicio", Icons.Outlined.Dashboard),
     Inventory("inventory", "Inventario", Icons.Outlined.Inventory2),
-    Nexus("nexus", "Nexus", Icons.Outlined.AutoAwesome)
+    Nexus("nexus", "Nexus", Icons.Outlined.AutoAwesome);
+
+    /** Ruta de Inventario que abre directamente el editor del producto indicado. */
+    fun productRoute(productId: Long) = "$route?$PRODUCT_ID_ARG=$productId"
 }
 
 @Composable
 fun NexusApp(navController: NavHostController = rememberNavController()) {
     val backStack by navController.currentBackStackEntryAsState()
-    val currentRoute = backStack?.destination?.route
+    // Se quitan los argumentos (?productId=...) para comparar con la ruta de cada pestaña.
+    val currentRoute = backStack?.destination?.route?.substringBefore('?')
 
     fun navigate(screen: Screen) = navController.navigate(screen.route) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -85,10 +93,24 @@ fun NexusApp(navController: NavHostController = rememberNavController()) {
                 composable(Screen.Dashboard.route) {
                     DashboardScreen(
                         onOpenNexus = { navigate(Screen.Nexus) },
-                        onOpenInventory = { navigate(Screen.Inventory) }
+                        onOpenProduct = { productId ->
+                            // Sin restoreState: se crea una entrada nueva de Inventario con el id del producto.
+                            navController.navigate(Screen.Inventory.productRoute(productId)) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                            }
+                        }
                     )
                 }
-                composable(Screen.Inventory.route) { InventoryScreen() }
+                composable(
+                    route = "${Screen.Inventory.route}?$PRODUCT_ID_ARG={$PRODUCT_ID_ARG}",
+                    arguments = listOf(
+                        navArgument(PRODUCT_ID_ARG) {
+                            type = NavType.LongType
+                            defaultValue = NO_PRODUCT
+                        }
+                    )
+                ) { InventoryScreen() }
                 composable(Screen.Nexus.route) { ChatScreen() }
             }
         }
