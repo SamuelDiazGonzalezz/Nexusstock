@@ -95,7 +95,7 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
             • "quita 3 productos"
             • "cuántos productos hay"
             • "lista" o "stock bajo"
-            • "busca torn"
+            • "busca prod"
             • "elimina productos"
         """.trimIndent()
     }
