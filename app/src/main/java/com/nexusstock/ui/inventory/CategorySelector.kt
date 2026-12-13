@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +53,17 @@ fun CategorySelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    // Al cerrar el desplegable también se cierra el teclado y el campo pierde el foco.
+    fun setExpanded(value: Boolean) {
+        expanded = value
+        if (!value) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }
+    }
 
     // Las elegidas que aún no están guardadas también aparecen en la lista.
     val all = available + selected
@@ -63,7 +76,7 @@ fun CategorySelector(
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { setExpanded(it) }) {
             OutlinedTextField(
                 value = query,
                 onValueChange = {
@@ -88,7 +101,7 @@ fun CategorySelector(
             )
             ExposedDropdownMenu(
                 expanded = expanded && (options.isNotEmpty() || candidate != null),
-                onDismissRequest = { expanded = false }
+                onDismissRequest = { setExpanded(false) }
             ) {
                 candidate?.let { name ->
                     DropdownMenuItem(
