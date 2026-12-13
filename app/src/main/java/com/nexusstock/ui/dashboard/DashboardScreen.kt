@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,13 +42,19 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currency = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-ES"))
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+    // El resumen queda fijo arriba; solo la lista de reposición hace scroll.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = 20.dp, top = 20.dp, end = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Text("NexusStock", style = MaterialTheme.typography.headlineMedium)
+        Column {
+            Text(
+                "NexusStock",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() }
+            )
             Text(
                 "Resumen de tu inventario",
                 style = MaterialTheme.typography.bodyMedium,
@@ -54,47 +62,49 @@ fun DashboardScreen(
             )
             Spacer(Modifier.height(8.dp))
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Productos", state.totalProducts.toString(), Modifier.weight(1f))
-                StatCard("Unidades", state.totalUnits.toString(), Modifier.weight(1f))
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatCard("Productos", state.totalProducts.toString(), Modifier.weight(1f))
+            StatCard("Unidades", state.totalUnits.toString(), Modifier.weight(1f))
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Valor", currency.format(state.totalValue), Modifier.weight(1f))
-                StatCard("Stock bajo", state.lowStock.size.toString(), Modifier.weight(1f), highlight = state.lowStock.isNotEmpty())
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatCard("Valor", currency.format(state.totalValue), Modifier.weight(1f))
+            StatCard("Stock bajo", state.lowStock.size.toString(), Modifier.weight(1f), highlight = state.lowStock.isNotEmpty())
         }
-        item {
-            NexusCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text("Nexus", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Gestiona tu inventario hablando",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Button(onClick = onOpenNexus, shape = RoundedCornerShape(12.dp)) { Text("Abrir") }
+        NexusCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text("Nexus", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Gestiona tu inventario hablando",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+                Button(onClick = onOpenNexus, shape = RoundedCornerShape(12.dp)) { Text("Abrir") }
             }
         }
         if (state.lowStock.isNotEmpty()) {
-            item {
-                Text(
-                    "Necesitan reposición",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-            items(state.lowStock, key = { it.id }) { product ->
-                NexusCard(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(product.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        Text("${product.quantity} / ${product.minStock}", color = NexusWarning)
+            Text(
+                "Necesitan reposición",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .semantics { heading() }
+            )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(state.lowStock, key = { it.id }) { product ->
+                    NexusCard(Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(product.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text("${product.quantity} / ${product.minStock}", color = NexusWarning)
+                        }
                     }
                 }
             }
