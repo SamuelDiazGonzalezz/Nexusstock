@@ -23,7 +23,7 @@ sealed interface SpeechEvent {
 enum class SpeechError(val userMessage: String) {
     /** No se oyó nada o no se entendió. No es un fallo grave. */
     NO_MATCH("No te he entendido. Prueba otra vez."),
-    NO_PERMISSION("Nexus necesita permiso de micrófono para escucharte."),
+    NO_PERMISSION("Nexus necesita permiso de micrófono para escucharte. Puedes darlo en Ajustes > Aplicaciones > NexusStock."),
     NETWORK("No hay conexión para reconocer la voz. Revisa tu red."),
     BUSY("El micrófono está ocupado. Espera un momento y vuelve a intentarlo."),
     UNAVAILABLE("El reconocimiento de voz no está disponible en este dispositivo."),
