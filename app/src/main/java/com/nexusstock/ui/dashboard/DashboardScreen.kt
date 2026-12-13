@@ -23,14 +23,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.components.NexusCard
+import com.nexusstock.ui.components.formatCompact
+import com.nexusstock.ui.components.formatCompactCurrency
 import com.nexusstock.ui.theme.NexusWarning
-import java.text.NumberFormat
-import java.util.Locale
 
 @Composable
 fun DashboardScreen(
@@ -38,7 +39,6 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val currency = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-ES"))
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -57,12 +57,12 @@ fun DashboardScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard("Productos", state.totalProducts.toString(), Modifier.weight(1f))
-                StatCard("Unidades", state.totalUnits.toString(), Modifier.weight(1f))
+                StatCard("Unidades", formatCompact(state.totalUnits), Modifier.weight(1f))
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Valor", currency.format(state.totalValue), Modifier.weight(1f))
+                StatCard("Valor", formatCompactCurrency(state.totalValue), Modifier.weight(1f))
                 StatCard("Stock bajo", state.lowStock.size.toString(), Modifier.weight(1f), highlight = state.lowStock.isNotEmpty())
             }
         }
@@ -110,7 +110,9 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
         Text(
             value,
             style = MaterialTheme.typography.titleLarge,
-            color = if (highlight) NexusWarning else MaterialTheme.colorScheme.onSurface
+            color = if (highlight) NexusWarning else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
