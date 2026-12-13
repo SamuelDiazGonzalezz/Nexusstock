@@ -22,7 +22,7 @@ Nexus envía tu mensaje a Groq junto con una lista de herramientas (`listar_prod
 ## Voz: dictado y modo conversación
 
 - **Dictado**: pulsa el micrófono del campo de texto y habla. La transcripción aparece en directo en el campo y puedes corregirla antes de enviarla. Vuelve a pulsarlo para parar.
-- **Modo conversación**: con el campo vacío, el botón de la onda abre el modo manos libres. Nexus escucha, ejecuta la orden, lee la respuesta en voz alta y vuelve a escuchar. Mientras habla puedes cortarle simplemente hablando (o diciendo "para" para que se calle) o tocando el círculo y pulsa *Terminar conversación* para salir. Si no oye nada dos veces seguidas, se pausa solo.
+- **Modo conversación**: con el campo vacío, el botón de la onda abre el modo manos libres. Nexus escucha, ejecuta la orden, lee la respuesta en voz alta y vuelve a escuchar. Toca el círculo para interrumpirle mientras habla y pulsa *Terminar conversación* para salir. Si no oye nada dos veces seguidas, se pausa solo.
 - Usa el reconocimiento de voz (`SpeechRecognizer`) y la síntesis (`TextToSpeech`) que trae Android, en español, sin claves ni librerías extra. El permiso de micrófono se pide la primera vez que lo usas.
 - Si cortas la conversación mientras Nexus está pensando, la orden termina igualmente y la respuesta aparece en el chat, para no dejar el inventario a medias.
 - Arquitectura: el paquete `voice/` define las interfaces `SpeechRecognizerService` y `SpeechSynthesizer`, y sus adaptadores de Android (patrón Adapter). El `ChatViewModel` solo conoce las interfaces, por eso se prueba con dobles falsos.
