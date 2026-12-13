@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.UnknownHostException
 
 class GroqNexusTest {
     private val repo = FakeRepository()
@@ -77,6 +78,15 @@ class GroqNexusTest {
 
         assertEquals(4, repo.findByName("tuercas")?.quantity)
         assertTrue(reply.contains("Modo sin conexión"))
+    }
+
+    @Test
+    fun `sin internet lo explica en vez de dar el error tecnico`() = runBlocking {
+        val offline = GroqNexus(ScriptedApi({ throw UnknownHostException("Unable to resolve host \"api.groq.com\"") }), tools, "m")
+        val reply = NexusBot(offline, RuleBasedNexus(repo)).reply("lista")
+
+        assertTrue(reply.contains("no hay conexión a internet"))
+        assertFalse(reply.contains("api.groq.com"))
     }
 
     @Test
