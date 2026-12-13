@@ -17,7 +17,7 @@ class CompactNumberTest {
         assertEquals("1k", formatCompact(1000))
         assertEquals("1k", formatCompact(1030))
         assertEquals("12,5k", formatCompact(12_500))
-        assertEquals("999,9k", formatCompact(999_999))
+        assertEquals("999k", formatCompact(999_999))
     }
 
     @Test

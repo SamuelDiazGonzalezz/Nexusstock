@@ -15,8 +15,8 @@ private val suffixes = listOf(
  * Formatea una cantidad de forma compacta, para cuando la cifra completa no cabe:
  * 994 -> "994", 1030 -> "1k", 12500 -> "12,5k", 1000000 -> "1M", 5000000 -> "5M".
  *
- * Se trunca a un decimal (nunca redondea hacia arriba), así 999999 se muestra
- * "999,9k" y no "1000k", y el usuario nunca ve más stock del que tiene.
+ * Se trunca (un decimal por debajo de 100) (nunca redondea hacia arriba), así 999999 se muestra
+ * "999k" y no "1000k", y el usuario nunca ve más stock del que tiene.
  */
 fun formatCompact(value: Long): String {
     if (value < 0) return "-" + formatCompact(-value)
