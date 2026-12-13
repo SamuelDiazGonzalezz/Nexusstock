@@ -15,7 +15,7 @@ class InventoryTools(private val repository: InventoryRepository) {
     val definitions: JSONArray = JSONArray().apply {
         put(tool("listar_productos", "Devuelve todos los productos del inventario."))
         put(tool("resumen_inventario", "Totales: número de productos, unidades, valor y cuántos están bajo mínimos."))
-        put(tool("stock_bajo", "Productos cuya cantidad es menor o igual a su stock mínimo."))
+        put(tool("stock_bajo", "Productos con stock mínimo mayor que 0 cuya cantidad es menor o igual a ese mínimo."))
         put(tool("buscar_productos", "Busca productos cuyo nombre contenga el texto.", required = listOf("consulta")) {
             put("consulta", prop("string", "Texto a buscar"))
         })
@@ -44,7 +44,7 @@ class InventoryTools(private val repository: InventoryRepository) {
                     .put("items", JSONObject().put("type", "string"))
             )
             put("cantidad", prop("integer", "Cantidad exacta en stock"))
-            put("stock_minimo", prop("integer", "Stock mínimo antes de avisar"))
+            put("stock_minimo", prop("integer", "Stock mínimo antes de avisar. 0 = el producto nunca avisa de stock bajo"))
             put("precio", prop("number", "Precio unitario en euros"))
         })
         put(tool("eliminar_producto", "Elimina un producto del inventario de forma permanente.", required = listOf("nombre")) {

@@ -33,7 +33,7 @@ fun ProductEditorDialog(
     var name by remember { mutableStateOf(product?.name.orEmpty()) }
     var categories by remember { mutableStateOf(product?.categories.orEmpty()) }
     var quantity by remember { mutableStateOf(product?.quantity?.toString() ?: "0") }
-    var minStock by remember { mutableStateOf(product?.minStock?.toString() ?: "5") }
+    var minStock by remember { mutableStateOf(product?.minStock?.toString() ?: "0") }
     var price by remember { mutableStateOf(product?.price?.toString() ?: "0") }
 
     AlertDialog(
@@ -54,7 +54,13 @@ fun ProductEditorDialog(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberField("Cantidad", quantity, { quantity = it }, Modifier.weight(1f))
-                    NumberField("Mínimo", minStock, { minStock = it }, Modifier.weight(1f))
+                    NumberField(
+                        "Mínimo",
+                        minStock,
+                        { minStock = it },
+                        Modifier.weight(1f),
+                        supportingText = "0 = sin aviso"
+                    )
                 }
                 NumberField("Precio (€)", price, { price = it }, Modifier.fillMaxWidth(), decimal = true)
             }
@@ -89,11 +95,19 @@ fun ProductEditorDialog(
 }
 
 @Composable
-private fun NumberField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier, decimal: Boolean = false) {
+private fun NumberField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier,
+    decimal: Boolean = false,
+    supportingText: String? = null
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
+        supportingText = supportingText?.let { { Text(it) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = modifier
