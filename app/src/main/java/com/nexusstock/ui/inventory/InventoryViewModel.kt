@@ -27,7 +27,8 @@ class InventoryViewModel(private val repository: InventoryRepository) : ViewMode
         combine(repository.observeProducts(), query, editor) { products, q, (open, editing) ->
             InventoryUiState(
                 products = if (q.isBlank()) products else products.filter {
-                    it.name.contains(q, ignoreCase = true) || it.category.contains(q, ignoreCase = true)
+                    it.name.contains(q, ignoreCase = true) ||
+                        it.categories.any { category -> category.contains(q, ignoreCase = true) }
                 },
                 editing = editing,
                 isEditorOpen = open

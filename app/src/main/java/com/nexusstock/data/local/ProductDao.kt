@@ -5,36 +5,78 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
-
-
 @Dao
-interface ProductDao {
+abstract class ProductDao {
 
+    @Transaction
     @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE")
-    fun observeAll(): Flow<List<ProductEntity>>
+    abstract fun observeAll(): Flow<List<ProductWithCategories>>
 
+    @Transaction
     @Query("SELECT * FROM products WHERE id = :id")
-    suspend fun getById(id: Long): ProductEntity?
+    abstract suspend fun getById(id: Long): ProductWithCategories?
 
+    @Transaction
     @Query("SELECT * FROM products WHERE name = :name COLLATE NOCASE LIMIT 1")
-    suspend fun getByName(name: String): ProductEntity?
+    abstract suspend fun getByName(name: String): ProductWithCategories?
 
-
+    @Transaction
     @Query("SELECT * FROM products WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
-    suspend fun search(query: String): List<ProductEntity>
+    abstract suspend fun search(query: String): List<ProductWithCategories>
 
+    @Transaction
     @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE")
-    suspend fun getAll(): List<ProductEntity>
+    abstract suspend fun getAll(): List<ProductWithCategories>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insert(product: ProductEntity): Long
+    abstract suspend fun insert(product: ProductEntity): Long
 
     @Update
-    suspend fun update(product: ProductEntity)
+    abstract suspend fun update(product: ProductEntity)
 
     @Delete
-    suspend fun delete(product: ProductEntity)
+    abstract suspend fun delete(product: ProductEntity)
+
+    // --- Categorías ---
+
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE")
+    abstract fun observeCategories(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories WHERE name = :name LIMIT 1")
+    abstract suspend fun getCategoryByName(name: String): CategoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertCategory(category: CategoryEntity): Long
+
+    @Query("DELETE FROM product_categories WHERE productId = :productId")
+    abstract suspend fun clearCategories(productId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun linkCategories(refs: List<ProductCategoryCrossRef>)
+
+    /**
+     * Guarda el producto y sustituye sus categorías en una sola transacción.
+     * Las categorías que no existen se crean. Devuelve el id del producto.
+     */
+    @Transaction
+    open suspend fun saveWithCategories(product: ProductEntity, categories: List<String>): Long {
+        val productId = if (product.id == 0L) insert(product) else product.id.also { update(product) }
+        clearCategories(productId)
+        val refs = categories.map { name ->
+            val categoryId = getCategoryByName(name)?.id ?: insertCategory(CategoryEntity(name = name))
+            ProductCategoryCrossRef(productId, categoryId)
+        }
+        linkCategories(refs)
+        return productId
+    }
+
+    /** Crea una categoría si no existe todavía (sin asignarla a ningún producto). */
+    @Transaction
+    open suspend fun addCategory(name: String) {
+        if (getCategoryByName(name) == null) insertCategory(CategoryEntity(name = name))
+    }
 }

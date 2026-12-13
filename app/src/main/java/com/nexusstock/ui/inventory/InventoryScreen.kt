@@ -103,7 +103,7 @@ private fun ProductRow(product: Product, onClick: () -> Unit, onIncrease: () -> 
             Column(Modifier.weight(1f)) {
                 Text(product.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    product.category,
+                    product.categoriesLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

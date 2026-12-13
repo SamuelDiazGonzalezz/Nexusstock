@@ -12,6 +12,9 @@ class InventoryRepositoryImpl(private val dao: ProductDao) : InventoryRepository
     override fun observeProducts(): Flow<List<Product>> =
         dao.observeAll().map { list -> list.map { it.toDomain() } }
 
+    override fun observeCategories(): Flow<List<String>> =
+        dao.observeCategories().map { list -> list.map { it.name } }
+
     override suspend fun getAll(): List<Product> = dao.getAll().map { it.toDomain() }
 
     override suspend fun findByName(name: String): Product? =
@@ -21,7 +24,7 @@ class InventoryRepositoryImpl(private val dao: ProductDao) : InventoryRepository
 
     override suspend fun save(product: Product) {
         val entity = product.copy(updatedAt = System.currentTimeMillis()).toEntity()
-        if (product.id == 0L) dao.insert(entity) else dao.update(entity)
+        dao.saveWithCategories(entity, normalizeCategories(product.categories))
     }
 
     override suspend fun delete(product: Product) = dao.delete(product.toEntity())
@@ -46,3 +49,10 @@ class InventoryRepositoryImpl(private val dao: ProductDao) : InventoryRepository
         }
     }
 }
+
+/** Quita espacios sobrantes, descarta categorías vacías y repetidas (sin distinguir mayúsculas). */
+fun normalizeCategories(categories: List<String>): List<String> =
+    categories
+        .map { it.trim().replace(Regex("\\s+"), " ") }
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }

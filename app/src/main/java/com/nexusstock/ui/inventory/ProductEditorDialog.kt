@@ -28,7 +28,7 @@ fun ProductEditorDialog(
     onDelete: (Product) -> Unit
 ) {
     var name by remember { mutableStateOf(product?.name.orEmpty()) }
-    var category by remember { mutableStateOf(product?.category ?: "General") }
+    var category by remember { mutableStateOf(product?.categories?.joinToString(", ").orEmpty()) }
     var quantity by remember { mutableStateOf(product?.quantity?.toString() ?: "0") }
     var minStock by remember { mutableStateOf(product?.minStock?.toString() ?: "5") }
     var price by remember { mutableStateOf(product?.price?.toString() ?: "0") }
@@ -40,7 +40,7 @@ fun ProductEditorDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(category, { category = it }, label = { Text("Categoría") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(category, { category = it }, label = { Text("Categorías (separadas por comas)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberField("Cantidad", quantity, { quantity = it }, Modifier.weight(1f))
                     NumberField("Mínimo", minStock, { minStock = it }, Modifier.weight(1f))
@@ -55,7 +55,7 @@ fun ProductEditorDialog(
                     onSave(
                         (product ?: Product(name = "")).copy(
                             name = name.trim(),
-                            category = category.trim().ifBlank { "General" },
+                            categories = category.split(','),
                             quantity = quantity.toIntOrNull() ?: 0,
                             minStock = minStock.toIntOrNull() ?: 0,
                             price = price.replace(',', '.').toDoubleOrNull() ?: 0.0

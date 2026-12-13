@@ -38,7 +38,11 @@ class InventoryTools(private val repository: InventoryRepository) {
         ) {
             put("nombre", prop("string", "Nombre del producto"))
             put("nuevo_nombre", prop("string", "Nuevo nombre, si se quiere renombrar"))
-            put("categoria", prop("string", "Categoría"))
+            put(
+                "categorias",
+                prop("array", "Lista completa de categorías del producto (sustituye a las anteriores)")
+                    .put("items", JSONObject().put("type", "string"))
+            )
             put("cantidad", prop("integer", "Cantidad exacta en stock"))
             put("stock_minimo", prop("integer", "Stock mínimo antes de avisar"))
             put("precio", prop("number", "Precio unitario en euros"))
@@ -77,7 +81,9 @@ class InventoryTools(private val repository: InventoryRepository) {
         val base = repository.getAll().firstOrNull { it.name.equals(name, ignoreCase = true) } ?: Product(name = name)
         val updated = base.copy(
             name = args.optString("nuevo_nombre").ifBlank { base.name },
-            category = args.optString("categoria").ifBlank { base.category },
+            categories = args.optJSONArray("categorias")
+                ?.let { array -> List(array.length()) { array.getString(it) } }
+                ?: base.categories,
             quantity = if (args.has("cantidad")) args.getInt("cantidad").coerceAtLeast(0) else base.quantity,
             minStock = if (args.has("stock_minimo")) args.getInt("stock_minimo").coerceAtLeast(0) else base.minStock,
             price = if (args.has("precio")) args.getDouble("precio").coerceAtLeast(0.0) else base.price
@@ -119,7 +125,7 @@ class InventoryTools(private val repository: InventoryRepository) {
 
     private fun Product.toJson() = JSONObject()
         .put("nombre", name)
-        .put("categoria", category)
+        .put("categorias", JSONArray(categories))
         .put("cantidad", quantity)
         .put("stock_minimo", minStock)
         .put("precio", price)
