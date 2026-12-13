@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 
 data class InventoryUiState(
     val products: List<Product> = emptyList(),
+    val categories: List<String> = emptyList(),
     val editing: Product? = null,
     val isEditorOpen: Boolean = false
 )
@@ -24,12 +25,18 @@ class InventoryViewModel(private val repository: InventoryRepository) : ViewMode
     private val editor = MutableStateFlow<Pair<Boolean, Product?>>(false to null)
 
     val uiState: StateFlow<InventoryUiState> =
-        combine(repository.observeProducts(), query, editor) { products, q, (open, editing) ->
+        combine(
+            repository.observeProducts(),
+            repository.observeCategories(),
+            query,
+            editor
+        ) { products, categories, q, (open, editing) ->
             InventoryUiState(
                 products = if (q.isBlank()) products else products.filter {
                     it.name.contains(q, ignoreCase = true) ||
                         it.categories.any { category -> category.contains(q, ignoreCase = true) }
                 },
+                categories = categories,
                 editing = editing,
                 isEditorOpen = open
             )

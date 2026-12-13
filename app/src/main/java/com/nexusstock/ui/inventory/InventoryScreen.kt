@@ -89,6 +89,7 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
     if (state.isEditorOpen) {
         ProductEditorDialog(
             product = state.editing,
+            availableCategories = state.categories,
             onDismiss = viewModel::closeEditor,
             onSave = { viewModel.save(it) },
             onDelete = { viewModel.delete(it) }

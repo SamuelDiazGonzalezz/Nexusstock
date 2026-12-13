@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -23,12 +25,13 @@ import com.nexusstock.data.model.Product
 @Composable
 fun ProductEditorDialog(
     product: Product?,
+    availableCategories: List<String>,
     onDismiss: () -> Unit,
     onSave: (Product) -> Unit,
     onDelete: (Product) -> Unit
 ) {
     var name by remember { mutableStateOf(product?.name.orEmpty()) }
-    var category by remember { mutableStateOf(product?.categories?.joinToString(", ").orEmpty()) }
+    var categories by remember { mutableStateOf(product?.categories.orEmpty()) }
     var quantity by remember { mutableStateOf(product?.quantity?.toString() ?: "0") }
     var minStock by remember { mutableStateOf(product?.minStock?.toString() ?: "5") }
     var price by remember { mutableStateOf(product?.price?.toString() ?: "0") }
@@ -38,9 +41,17 @@ fun ProductEditorDialog(
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         title = { Text(if (product == null) "Nuevo producto" else "Editar producto") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(category, { category = it }, label = { Text("Categorías (separadas por comas)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                CategorySelector(
+                    available = availableCategories,
+                    selected = categories,
+                    onSelectedChange = { categories = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberField("Cantidad", quantity, { quantity = it }, Modifier.weight(1f))
                     NumberField("Mínimo", minStock, { minStock = it }, Modifier.weight(1f))
@@ -55,7 +66,7 @@ fun ProductEditorDialog(
                     onSave(
                         (product ?: Product(name = "")).copy(
                             name = name.trim(),
-                            categories = category.split(','),
+                            categories = categories,
                             quantity = quantity.toIntOrNull() ?: 0,
                             minStock = minStock.toIntOrNull() ?: 0,
                             price = price.replace(',', '.').toDoubleOrNull() ?: 0.0
