@@ -1,5 +1,6 @@
 package com.nexusstock.ui.chat
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexusstock.bot.NexusBot
@@ -37,10 +38,18 @@ class ChatViewModel(private val bot: NexusBot) : ViewModel() {
         viewModelScope.launch {
             if (!bot.isAiEnabled) delay(350) // pequeña pausa para que la respuesta se sienta natural
             val answer = runCatching { bot.reply(message) }
-                .getOrElse { "Ha ocurrido un error: ${it.message}" }
+                .getOrElse {
+                    Log.e(TAG, "Nexus no pudo responder a \"$message\"", it)
+                    UNEXPECTED_ERROR
+                }
             _uiState.update {
                 it.copy(messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS), isTyping = false)
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "ChatViewModel"
+        const val UNEXPECTED_ERROR = "No he podido completar la petición por un problema inesperado. Inténtalo de nuevo."
     }
 }
