@@ -20,7 +20,9 @@ data class InventoryUiState(
     val editing: Product? = null,
     val isEditorOpen: Boolean = false,
     /** Aviso para el usuario dentro del editor cuando no se puede guardar o eliminar. */
-    val editorError: String? = null
+    val editorError: String? = null,
+    /** Aviso breve (Snackbar) para fallos fuera del editor. */
+    val notice: String? = null
 )
 
 /** Estado del diálogo de edición. */
@@ -30,16 +32,18 @@ class InventoryViewModel(private val repository: InventoryRepository) : ViewMode
 
     private val query = MutableStateFlow("")
     private val editor = MutableStateFlow(EditorState())
+    private val notice = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<InventoryUiState> =
-        combine(repository.observeProducts(), query, editor) { products, q, editorState ->
+        combine(repository.observeProducts(), query, editor, notice) { products, q, editorState, currentNotice ->
             InventoryUiState(
                 products = if (q.isBlank()) products else products.filter {
                     it.name.contains(q, ignoreCase = true) || it.category.contains(q, ignoreCase = true)
                 },
                 editing = editorState.product,
                 isEditorOpen = editorState.isOpen,
-                editorError = editorState.error
+                editorError = editorState.error,
+                notice = currentNotice
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InventoryUiState())
 
@@ -78,8 +82,15 @@ class InventoryViewModel(private val repository: InventoryRepository) : ViewMode
     }
 
     fun changeStock(product: Product, delta: Int) = viewModelScope.launch {
-        repository.save(product.copy(quantity = (product.quantity + delta).coerceAtLeast(0)))
+        runCatching { repository.save(product.copy(quantity = (product.quantity + delta).coerceAtLeast(0))) }
+            .onFailure { e ->
+                Log.e(TAG, "No se pudo cambiar el stock de ${product.name}", e)
+                notice.value = "No se ha podido cambiar el stock de \"${product.name}\". Inténtalo de nuevo."
+            }
     }
+
+    /** La pantalla llama a esto cuando ya ha mostrado el aviso. */
+    fun onNoticeShown() { notice.value = null }
 
     private companion object {
         const val TAG = "InventoryViewModel"
