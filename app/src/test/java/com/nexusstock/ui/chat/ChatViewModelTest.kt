@@ -175,6 +175,17 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `si falta el paquete de voz en espanol se explica como instalarlo`() = runTest {
+        recognizer.enqueue(SpeechEvent.Error(SpeechError.LANGUAGE_MISSING))
+        val vm = viewModel()
+
+        vm.toggleDictation()
+
+        assertEquals(VoiceMode.OFF, vm.uiState.value.voice.mode)
+        assertEquals(SpeechError.LANGUAGE_MISSING.userMessage, vm.uiState.value.voiceNotice)
+    }
+
+    @Test
     fun `terminar mientras Nexus piensa no pierde la respuesta ni la lee`() = runTest {
         recognizer.enqueue(SpeechEvent.Final("lista"))
         val vm = viewModel()
