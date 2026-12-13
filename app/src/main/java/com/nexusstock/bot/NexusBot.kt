@@ -2,17 +2,38 @@ package com.nexusstock.bot
 
 /**
  * Punto de entrada de Nexus para la UI.
- * Usa la IA de Groq si hay API key y, si falla la conexión, responde con las reglas locales.
+ * Usa la IA de Groq si el usuario ha guardado una API key y, si falla la conexión,
+ * responde con las reglas locales.
+ *
+ * La clave se lee en cada mensaje mediante [apiKey], así un cambio en los ajustes
+ * se aplica al momento sin reiniciar la app.
  */
 class NexusBot(
-    private val ai: GroqNexus?,
+    private val apiKey: () -> String,
+    private val createAi: (key: String) -> GroqNexus,
     private val local: RuleBasedNexus
 ) : NexusEngine {
 
-    val isAiEnabled: Boolean get() = ai != null
+    private var currentKey = ""
+    private var currentAi: GroqNexus? = null
+
+    val isAiEnabled: Boolean get() = apiKey().isNotBlank()
+
+    /** Devuelve el motor de IA para la clave actual; lo recrea solo si la clave cambió. */
+    private fun ai(): GroqNexus? {
+        val key = apiKey().trim()
+        if (key.isEmpty()) {
+            currentKey = ""
+            currentAi = null
+        } else if (key != currentKey || currentAi == null) {
+            currentKey = key
+            currentAi = createAi(key)
+        }
+        return currentAi
+    }
 
     override suspend fun reply(input: String): String {
-        if (ai == null) return local.reply(input)
+        val ai = ai() ?: return local.reply(input)
         return try {
             ai.reply(input)
         } catch (e: Exception) {
