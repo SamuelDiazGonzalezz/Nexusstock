@@ -12,7 +12,7 @@ private val suffixes = listOf(
 )
 
 /**
- * Formatea una cantidad de forma compacta para que quepa en una línea:
+ * Formatea una cantidad de forma compacta, para cuando la cifra completa no cabe:
  * 994 -> "994", 1030 -> "1k", 12500 -> "12,5k", 1000000 -> "1M", 5000000 -> "5M".
  *
  * Se trunca a un decimal (nunca redondea hacia arriba), así 999999 se muestra
@@ -38,7 +38,9 @@ fun formatFull(value: Long): String = NumberFormat.getIntegerInstance(spanish).f
 
 fun formatFull(value: Int): String = formatFull(value.toLong())
 
-/** Importe en euros; a partir de 100.000 € se compacta ("5,2M €") para que quepa en la tarjeta. */
+/** Importe completo en euros: 1234.5 -> "1.234,50 €". */
+fun formatCurrency(value: Double): String = NumberFormat.getCurrencyInstance(spanish).format(value)
+
+/** Importe en euros abreviado: 5200000.0 -> "5,2M €"; por debajo de 1.000 € se deja completo. */
 fun formatCompactCurrency(value: Double): String =
-    if (value >= 100_000) "${formatCompact(value.toLong())} €"
-    else NumberFormat.getCurrencyInstance(spanish).format(value)
+    if (value >= 1_000) "${formatCompact(value.toLong())} €" else formatCurrency(value)

@@ -23,14 +23,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.ui.AppViewModelProvider
+import com.nexusstock.ui.components.AdaptiveNumberText
 import com.nexusstock.ui.components.NexusCard
 import com.nexusstock.ui.components.formatCompact
 import com.nexusstock.ui.components.formatCompactCurrency
+import com.nexusstock.ui.components.formatCurrency
+import com.nexusstock.ui.components.formatFull
 import com.nexusstock.ui.theme.NexusWarning
 
 @Composable
@@ -57,12 +61,12 @@ fun DashboardScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard("Productos", state.totalProducts.toString(), Modifier.weight(1f))
-                StatCard("Unidades", formatCompact(state.totalUnits), Modifier.weight(1f))
+                StatCard("Unidades", formatFull(state.totalUnits), Modifier.weight(1f), compactValue = formatCompact(state.totalUnits))
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Valor", formatCompactCurrency(state.totalValue), Modifier.weight(1f))
+                StatCard("Valor", formatCurrency(state.totalValue), Modifier.weight(1f), compactValue = formatCompactCurrency(state.totalValue))
                 StatCard("Stock bajo", state.lowStock.size.toString(), Modifier.weight(1f), highlight = state.lowStock.isNotEmpty())
             }
         }
@@ -103,16 +107,24 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun StatCard(label: String, value: String, modifier: Modifier = Modifier, highlight: Boolean = false) {
+private fun StatCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    highlight: Boolean = false,
+    compactValue: String = value
+) {
     NexusCard(modifier) {
         Text(label.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
-        Text(
-            value,
+        AdaptiveNumberText(
+            full = value,
+            compact = compactValue,
             style = MaterialTheme.typography.titleLarge,
             color = if (highlight) NexusWarning else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = "$label: $value" }
         )
     }
 }
