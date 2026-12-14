@@ -23,9 +23,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +50,14 @@ import com.nexusstock.ui.theme.NexusWarning
 fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.notice) {
+        state.notice?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.onNoticeShown()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -90,6 +102,7 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
             containerColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
         ) { Icon(Icons.Outlined.Add, contentDescription = "Añadir producto") }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
     }
 
     if (state.isEditorOpen) {
@@ -97,7 +110,8 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
             product = state.editing,
             onDismiss = viewModel::closeEditor,
             onSave = { viewModel.save(it) },
-            onDelete = { viewModel.delete(it) }
+            onDelete = { viewModel.delete(it) },
+            errorMessage = state.editorError
         )
     }
 }

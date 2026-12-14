@@ -16,6 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nexusstock.data.model.Product
@@ -25,13 +28,21 @@ fun ProductEditorDialog(
     product: Product?,
     onDismiss: () -> Unit,
     onSave: (Product) -> Unit,
-    onDelete: (Product) -> Unit
+    onDelete: (Product) -> Unit,
+    errorMessage: String? = null
 ) {
     var name by remember { mutableStateOf(product?.name.orEmpty()) }
+    var nameTouched by remember { mutableStateOf(false) }
     var category by remember { mutableStateOf(product?.category ?: "General") }
     var quantity by remember { mutableStateOf(product?.quantity?.toString() ?: "0") }
     var minStock by remember { mutableStateOf(product?.minStock?.toString() ?: "5") }
     var price by remember { mutableStateOf(product?.price?.toString() ?: "0") }
+
+    // Se valida mientras se escribe para explicar el problema antes de pulsar Guardar.
+    val quantityError = wholeNumberError(quantity)
+    val minStockError = wholeNumberError(minStock)
+    val priceError = priceError(price)
+    val isValid = name.isNotBlank() && quantityError == null && minStockError == null && priceError == null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -39,26 +50,43 @@ fun ProductEditorDialog(
         title = { Text(if (product == null) "Nuevo producto" else "Editar producto") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                // El aviso del nombre solo aparece si el usuario lo ha borrado, no al abrir un producto nuevo.
+                val showNameError = nameTouched && name.isBlank()
+                OutlinedTextField(
+                    name, { name = it; nameTouched = true },
+                    label = { Text("Nombre") },
+                    singleLine = true,
+                    isError = showNameError,
+                    supportingText = if (showNameError) { { Text("Escribe el nombre del producto") } } else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(category, { category = it }, label = { Text("Categoría") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField("Cantidad", quantity, { quantity = it }, Modifier.weight(1f))
-                    NumberField("Mínimo", minStock, { minStock = it }, Modifier.weight(1f))
+                    NumberField("Cantidad", quantity, { quantity = it }, Modifier.weight(1f), error = quantityError)
+                    NumberField("Mínimo", minStock, { minStock = it }, Modifier.weight(1f), error = minStockError)
                 }
-                NumberField("Precio (€)", price, { price = it }, Modifier.fillMaxWidth(), decimal = true)
+                NumberField("Precio (€)", price, { price = it }, Modifier.fillMaxWidth(), decimal = true, error = priceError)
+                if (errorMessage != null) {
+                    Text(
+                        errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank(),
+                enabled = isValid,
                 onClick = {
                     onSave(
                         (product ?: Product(name = "")).copy(
                             name = name.trim(),
                             category = category.trim().ifBlank { "General" },
-                            quantity = quantity.toIntOrNull() ?: 0,
-                            minStock = minStock.toIntOrNull() ?: 0,
-                            price = price.replace(',', '.').toDoubleOrNull() ?: 0.0
+                            quantity = quantity.trim().toInt(),
+                            minStock = minStock.trim().toInt(),
+                            price = price.trim().replace(',', '.').toDouble()
                         )
                     )
                 }
@@ -78,13 +106,44 @@ fun ProductEditorDialog(
 }
 
 @Composable
-private fun NumberField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier, decimal: Boolean = false) {
+private fun NumberField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier,
+    decimal: Boolean = false,
+    error: String? = null
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
+        isError = error != null,
+        supportingText = if (error != null) { { Text(error) } } else null,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = modifier
     )
+}
+
+/** Mensaje para el usuario si [value] no es un número entero de 0 en adelante; null si es válido. */
+private fun wholeNumberError(value: String): String? {
+    val number = value.trim().toIntOrNull()
+    return when {
+        value.isBlank() -> "Escribe un número"
+        number == null -> "Solo números enteros, sin decimales"
+        number < 0 -> "No puede ser negativo"
+        else -> null
+    }
+}
+
+/** Mensaje para el usuario si [value] no es un precio válido; null si es válido. */
+private fun priceError(value: String): String? {
+    val number = value.trim().replace(',', '.').toDoubleOrNull()
+    return when {
+        value.isBlank() -> "Escribe un precio (puede ser 0)"
+        number == null -> "Escribe solo el número, por ejemplo 2,50"
+        number < 0 -> "No puede ser negativo"
+        else -> null
+    }
 }

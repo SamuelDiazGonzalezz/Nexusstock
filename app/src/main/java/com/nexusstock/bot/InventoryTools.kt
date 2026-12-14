@@ -1,8 +1,11 @@
 package com.nexusstock.bot
 
+import android.database.sqlite.SQLiteConstraintException
+import android.util.Log
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.repository.InventoryRepository
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -10,6 +13,10 @@ import org.json.JSONObject
  * El modelo decide qué función llamar; la app la ejecuta contra el repositorio y le devuelve el resultado.
  */
 class InventoryTools(private val repository: InventoryRepository) {
+
+    private companion object {
+        const val TAG = "InventoryTools"
+    }
 
     /** Definiciones en formato JSON Schema que se envían a Groq. */
     val definitions: JSONArray = JSONArray().apply {
@@ -67,7 +74,7 @@ class InventoryTools(private val repository: InventoryRepository) {
                 } ?: notFound(args.getString("nombre"))
                 else -> error("Herramienta desconocida: $name")
             }
-        }.getOrElse { error(it.message ?: "Error al ejecutar $name") }
+        }.getOrElse { error(it.toToolMessage(name)) }
         return result.toString()
     }
 
@@ -102,7 +109,7 @@ class InventoryTools(private val repository: InventoryRepository) {
         repository.getAll().firstOrNull { it.name.equals(query, ignoreCase = true) }?.let { return it }
         val matches = repository.search(query)
         if (matches.size > 1) {
-            throw IllegalStateException("\"$query\" es ambiguo, coincide con: ${matches.joinToString { it.name }}")
+            throw AmbiguousNameException("Hay varios productos que coinciden con \"$query\": ${matches.joinToString { it.name }}. Hay que preguntar cuál.")
         }
         return matches.firstOrNull()
     }
@@ -130,6 +137,22 @@ class InventoryTools(private val repository: InventoryRepository) {
     private fun ok(key: String, value: Any) = JSONObject().put("ok", true).put(key, value)
     private fun notFound(name: String) = error("No existe ningún producto llamado \"$name\"")
     private fun error(message: String) = JSONObject().put("ok", false).put("error", message)
+
+    /**
+     * El modelo suele repetir al usuario el texto de error que recibe, así que se le pasa
+     * una explicación sencilla en vez del mensaje técnico (que va al Log).
+     */
+    private fun Throwable.toToolMessage(tool: String): String {
+        Log.w(TAG, "Fallo al ejecutar $tool", this)
+        return when (this) {
+            is AmbiguousNameException -> message.orEmpty()
+            is SQLiteConstraintException -> "Ya existe otro producto con ese nombre. Hay que elegir un nombre distinto."
+            is JSONException -> "Faltan datos para hacer la operación (por ejemplo, el nombre o la cantidad)."
+            else -> "No se ha podido completar la operación por un problema inesperado."
+        }
+    }
+
+    private class AmbiguousNameException(message: String) : IllegalStateException(message)
 
     private fun prop(type: String, description: String) = JSONObject().put("type", type).put("description", description)
 
