@@ -65,7 +65,8 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
     }
 
     var showSettings by remember { mutableStateOf(false) }
-    var confirmDeleteAll by remember { mutableStateOf(false) }
+    // 0 = sin diálogo, 1 = primera confirmación, 2 = «¿seguro?» definitivo.
+    var deleteAllStep by remember { mutableStateOf(0) }
     if (showSettings) {
         val hasProducts = state.totalCount > 0
         InventorySettingsSheet(
@@ -73,18 +74,23 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
             onImport = { pickCsv.launch(CsvFiles.MIME_TYPES) },
             onSave = { viewModel.exportCsv(ExportTarget.SAVE) },
             onShare = { viewModel.exportCsv(ExportTarget.SHARE) },
-            onDeleteAll = { confirmDeleteAll = true },
+            onDeleteAll = { deleteAllStep = 1 },
             onDismiss = { showSettings = false }
         )
     }
-    if (confirmDeleteAll) {
+    if (deleteAllStep > 0) {
         DeleteAllDialog(
+            step = deleteAllStep,
             productCount = state.totalCount,
             onConfirm = {
-                confirmDeleteAll = false
-                viewModel.deleteAll()
+                if (deleteAllStep == 1) {
+                    deleteAllStep = 2
+                } else {
+                    deleteAllStep = 0
+                    viewModel.deleteAll()
+                }
             },
-            onDismiss = { confirmDeleteAll = false }
+            onDismiss = { deleteAllStep = 0 }
         )
     }
 
@@ -162,21 +168,27 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
     csvImport?.let { ImportDialog(it, onConfirm = viewModel::confirmImport, onDismiss = viewModel::dismissImport) }
 }
 
-/** Confirmación antes de vaciar el inventario: no se puede deshacer. */
+/** Doble confirmación antes de vaciar el inventario, porque no se puede deshacer. */
 @Composable
-private fun DeleteAllDialog(productCount: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun DeleteAllDialog(step: Int, productCount: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val products = "$productCount ${if (productCount == 1) "producto" else "productos"}"
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        title = { Text("¿Eliminar todo el inventario?") },
+        title = { Text(if (step == 1) "¿Eliminar todo el inventario?" else "¿Seguro que quieres eliminarlo todo?") },
         text = {
             Text(
-                "Se borrarán $productCount ${if (productCount == 1) "producto" else "productos"} y no se puede deshacer. " +
-                    "Si quieres conservar una copia, guárdala antes como CSV desde los ajustes."
+                if (step == 1) {
+                    "Se borrarán $products. Si quieres conservar una copia, guárdala antes como CSV desde los ajustes."
+                } else {
+                    "Es la última confirmación: los $products se borrarán para siempre y no se puede deshacer."
+                }
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text("Eliminar todo", color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = onConfirm) {
+                Text(if (step == 1) "Continuar" else "Sí, eliminar todo", color = MaterialTheme.colorScheme.error)
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
