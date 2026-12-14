@@ -3,6 +3,8 @@ package com.nexusstock.ui.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexusstock.bot.NexusBot
+import com.nexusstock.data.csv.CsvExport
+import com.nexusstock.data.csv.CsvExporter
 import com.nexusstock.data.csv.CsvFormatException
 import com.nexusstock.data.csv.CsvImporter
 import com.nexusstock.data.csv.ImportPlan
@@ -24,12 +26,15 @@ data class ChatUiState(
     val isTyping: Boolean = false,
     val isAiEnabled: Boolean = false,
     /** Importación leída y pendiente de que el usuario pulse Importar o Cancelar. */
-    val pendingImport: ImportPlan? = null
+    val pendingImport: ImportPlan? = null,
+    /** CSV generado que la pantalla tiene que abrir en el menú de compartir. */
+    val export: CsvExport? = null
 )
 
 class ChatViewModel(
     private val bot: NexusBot,
-    private val importer: CsvImporter
+    private val importer: CsvImporter,
+    private val exporter: CsvExporter
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState(isAiEnabled = bot.isAiEnabled))
@@ -43,6 +48,10 @@ class ChatViewModel(
         _uiState.update {
             it.copy(messages = it.messages + ChatMessage(text = message, sender = Sender.USER), input = "", isTyping = true)
         }
+        if (CsvExporter.isExportRequest(message)) {
+            exportInventory()
+            return
+        }
         viewModelScope.launch {
             if (!bot.isAiEnabled) delay(350) // pequeña pausa para que la respuesta se sienta natural
             val answer = runCatching { bot.reply(message) }
@@ -52,6 +61,30 @@ class ChatViewModel(
             }
         }
     }
+
+    // ---------- Exportar CSV ----------
+
+    /** Funciona sin la IA: genera el CSV en el móvil y la pantalla abre el menú de compartir. */
+    private fun exportInventory() = viewModelScope.launch {
+        val export = runCatching { exporter.export() }
+        val answer = export.fold(
+            onSuccess = { csv ->
+                if (csv == null) "No hay productos que exportar todavía."
+                else "Aquí tienes el inventario (**${csv.productCount}** ${if (csv.productCount == 1) "producto" else "productos"}) en **${csv.fileName}**. Elige dónde compartirlo."
+            },
+            onFailure = { "No he podido generar el archivo. Inténtalo otra vez." }
+        )
+        _uiState.update {
+            it.copy(
+                messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS),
+                isTyping = false,
+                export = export.getOrNull()
+            )
+        }
+    }
+
+    /** La pantalla ya ha abierto el menú de compartir. */
+    fun onExportHandled() = _uiState.update { it.copy(export = null) }
 
     // ---------- Importar CSV ----------
 

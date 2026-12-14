@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpetas que el FileProvider puede compartir con otras apps: solo los CSV exportados. -->
+<paths>
+    <cache-path name="exports" path="exports/" />
+</paths>

@@ -1,8 +1,12 @@
 package com.nexusstock.ui.csv
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
+import com.nexusstock.data.csv.CsvExport
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -41,5 +45,22 @@ object CsvFiles {
             out.write(buffer, 0, read)
         }
         return out.toByteArray()
+    }
+
+    /** Guarda el CSV en la caché de la app y abre el menú de compartir de Android. */
+    suspend fun share(context: Context, export: CsvExport) {
+        val file = withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() } // solo se guarda el último
+            File(dir, export.fileName).apply { writeText(export.content, Charsets.UTF_8) }
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, export.fileName.removeSuffix(".csv"))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "Exportar inventario"))
     }
 }

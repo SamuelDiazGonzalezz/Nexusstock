@@ -60,7 +60,7 @@ import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.csv.CsvFiles
 import kotlinx.coroutines.launch
 
-private val suggestions = listOf("ayuda", "lista", "stock bajo", "añade 10 tornillos", "cuántos tornillos hay")
+private val suggestions = listOf("ayuda", "lista", "stock bajo", "añade 10 tornillos", "cuántos tornillos hay", "exportar CSV")
 
 @Composable
 fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
@@ -70,6 +70,13 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
     val scope = rememberCoroutineScope()
     val pickCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
+    }
+
+    LaunchedEffect(state.export) {
+        state.export?.let { export ->
+            runCatching { CsvFiles.share(context, export) }
+            viewModel.onExportHandled()
+        }
     }
 
     LaunchedEffect(state.messages.size, state.isTyping) {
