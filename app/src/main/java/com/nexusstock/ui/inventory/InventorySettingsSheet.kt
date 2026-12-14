@@ -47,11 +47,11 @@ fun InventorySettingsSheet(
         SettingsOption(Icons.Outlined.UploadFile, "Importar desde CSV", "Añade o reemplaza productos desde un archivo", onClick = onImport),
         SettingsOption(
             Icons.Outlined.FileDownload, "Guardar como archivo CSV",
-            if (hasProducts) "Elige carpeta: Descargas, Drive…" else emptyHint, hasProducts, onSave
+            if (hasProducts) "Elige carpeta: Descargas, Drive…" else emptyHint, hasProducts, onClick = onSave
         ),
         SettingsOption(
             Icons.Outlined.Share, "Compartir CSV",
-            if (hasProducts) "Correo, WhatsApp, Drive…" else emptyHint, hasProducts, onShare
+            if (hasProducts) "Correo, WhatsApp, Drive…" else emptyHint, hasProducts, onClick = onShare
         ),
         SettingsOption(
             Icons.Outlined.DeleteForever, "Eliminar todo el inventario",
