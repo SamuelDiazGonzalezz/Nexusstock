@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Close
@@ -35,14 +36,17 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -73,9 +78,12 @@ import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.model.Sender
 import com.nexusstock.ui.AppViewModelProvider
+import com.nexusstock.ui.csv.rememberCsvExportActions
+import com.nexusstock.ui.csv.CsvFiles
+import kotlinx.coroutines.launch
 import com.nexusstock.ui.theme.NexusBlueBubble
 
-private val suggestions = listOf("ayuda", "lista", "stock bajo")
+private val suggestions = listOf("ayuda", "lista", "stock bajo", "exportar CSV")
 
 /** Atajos para modificar el producto abierto: los de cambio de stock solo rellenan el texto para ajustar la cantidad. */
 private data class ProductAction(val label: String, val sendNow: Boolean)
@@ -133,6 +141,14 @@ fun ChatScreen(
         }
     }
 
+    val scope = rememberCoroutineScope()
+    val pickCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
+    }
+
+    val exportActions = rememberCsvExportActions()
+
+
     LaunchedEffect(state.messages.size, state.isTyping) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
     }
@@ -171,6 +187,58 @@ fun ChatScreen(
         ) {
             items(state.messages, key = { it.id }) { MessageBubble(it) }
             if (state.isTyping) item { MessageBubble(ChatMessage(text = "…", sender = Sender.NEXUS)) }
+        }
+
+        if (state.offerCsvPicker) {
+            Button(
+                onClick = {
+                    viewModel.onCsvPickerOpened()
+                    pickCsv.launch(CsvFiles.MIME_TYPES)
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Outlined.AttachFile, contentDescription = null)
+                Text("Elegir archivo CSV", Modifier.padding(start = 8.dp))
+            }
+        }
+
+        state.export?.let { export ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        exportActions.save(export)
+                        viewModel.onExportHandled()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Guardar archivo") }
+                Button(
+                    onClick = {
+                        exportActions.share(export)
+                        viewModel.onExportHandled()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Compartir") }
+            }
+        }
+
+        state.pendingImport?.let { plan ->
+            if (plan.toUpdate.isNotEmpty() && !state.repeatedShown) {
+                TextButton(onClick = viewModel::showRepeated, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text("Ver cuáles se repiten (${plan.toUpdate.size})")
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = viewModel::cancelImport, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                Button(onClick = viewModel::confirmImport, modifier = Modifier.weight(1f)) {
+                    Text("Importar ${plan.products.size}")
+                }
+            }
         }
 
         state.voiceNotice?.let { notice ->
@@ -224,6 +292,11 @@ fun ChatScreen(
 
             val dictating = state.voice.mode == VoiceMode.DICTATION
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { pickCsv.launch(CsvFiles.MIME_TYPES) },
+                    enabled = !state.isTyping && !dictating,
+                    modifier = Modifier.padding(end = 4.dp)
+                ) { Icon(Icons.Outlined.AttachFile, contentDescription = "Importar inventario desde un archivo CSV") }
                 OutlinedTextField(
                     value = state.input,
                     onValueChange = viewModel::onInputChange,

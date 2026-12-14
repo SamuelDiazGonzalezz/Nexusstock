@@ -12,7 +12,10 @@ import org.json.JSONObject
  * Herramientas que el modelo puede invocar (tool calling).
  * El modelo decide qué función llamar; la app la ejecuta contra el repositorio y le devuelve el resultado.
  */
-class InventoryTools(private val repository: InventoryRepository) {
+class InventoryTools(
+    private val repository: InventoryRepository,
+    private val actions: AppActions? = null
+) {
 
     private companion object {
         const val TAG = "InventoryTools"
@@ -57,6 +60,55 @@ class InventoryTools(private val repository: InventoryRepository) {
         put(tool("eliminar_producto", "Elimina un producto del inventario de forma permanente.", required = listOf("nombre")) {
             put("nombre", prop("string", "Nombre del producto"))
         })
+        if (actions != null) {
+            put(tool(
+                "importar_csv",
+                "Muestra al usuario el botón para elegir un archivo CSV NUEVO del móvil. No la uses si ya hay un CSV pendiente. " +
+                    "Úsala cuando quiera importar, cargar o subir productos desde un archivo. " +
+                    "Tú no puedes leer el archivo: la app lo abre, enseña un resumen y el usuario confirma."
+            ))
+            put(tool(
+                "exportar_csv",
+                "Genera un CSV con todo el inventario. La app muestra los botones Guardar archivo y Compartir."
+            ))
+            put(tool(
+                "ver_repetidos",
+                "Lista los productos del CSV pendiente de importar que ya existen en el inventario, " +
+                    "con su cantidad antes y después de importar."
+            ))
+            put(tool("ver_importacion", "Lista todos los productos del CSV pendiente de importar con la cantidad que se guardará."))
+            put(tool(
+                "modificar_importacion",
+                "Cambia el CSV pendiente antes de importarlo: quita productos o fija la cantidad con la que se importarán. " +
+                    "Ejemplo: \"importa todo sin 5 tornillos\" = cantidad de tornillos del archivo menos 5. No guarda nada."
+            ) {
+                put(
+                    "excluir",
+                    prop("array", "Nombres de productos que no se deben importar").put("items", JSONObject().put("type", "string"))
+                )
+                put(
+                    "cantidades",
+                    prop("array", "Cantidad exacta con la que se importará cada producto").put(
+                        "items", JSONObject()
+                            .put("type", "object")
+                            .put(
+                                "properties", JSONObject()
+                                    .put("nombre", prop("string", "Nombre del producto del archivo"))
+                                    .put("cantidad", prop("integer", "Unidades que se guardarán"))
+                            )
+                            .put("required", JSONArray(listOf("nombre", "cantidad")))
+                    )
+                )
+            })
+            put(tool("confirmar_importacion", "Guarda en el inventario el CSV pendiente, con los cambios hechos. Úsala solo si el usuario quiere importar."))
+            put(tool("cancelar_importacion", "Descarta el CSV pendiente sin guardar nada."))
+        }
+    }
+
+    /** Estado de la app que el modelo necesita saber en cada mensaje (p. ej. un CSV pendiente de importar). */
+    fun contextNote(): String? = actions?.pendingImport()?.let { plan ->
+        "Ahora mismo hay un CSV leído y pendiente de importar. Si el usuario habla de importar, se refiere a este archivo:\n" +
+            plan.details()
     }
 
     /** Ejecuta la herramienta [name] y devuelve el resultado como JSON (texto) para el modelo. */
@@ -76,11 +128,67 @@ class InventoryTools(private val repository: InventoryRepository) {
                     repository.delete(it)
                     ok("eliminado", it.name)
                 } ?: notFound(args.getString("nombre"))
+                "importar_csv" -> requireActions().let {
+                    if (it.pendingImport() != null) {
+                        // Con un CSV ya leído, "importa todo…" va sobre ese archivo, no sobre uno nuevo.
+                        error(
+                            "Ya hay un CSV pendiente de importar. Usa modificar_importacion y confirmar_importacion " +
+                                "(o cancelar_importacion si el usuario quiere elegir otro archivo)."
+                        )
+                    } else {
+                        it.requestCsvImport()
+                        ok("accion", "La app muestra el botón «Elegir archivo CSV». Pide al usuario que lo pulse.")
+                    }
+                }
+                "exportar_csv" -> requireActions().exportCsv()?.let {
+                    ok("archivo", it.fileName)
+                        .put("productos", it.productCount)
+                        .put("accion", "La app muestra los botones «Guardar archivo» y «Compartir».")
+                } ?: error("El inventario está vacío, no hay nada que exportar.")
+                "ver_repetidos" -> requireActions().pendingImport()?.let {
+                    actions?.keepPendingImport()
+                    ok("repetidos", it.repeatedSummary())
+                }
+                    ?: noPendingImport()
+                "ver_importacion" -> requireActions().pendingImport()?.let {
+                    actions?.keepPendingImport()
+                    ok("importacion", it.details())
+                }
+                    ?: noPendingImport()
+                "modificar_importacion" -> editImport(args)
+                "confirmar_importacion" -> requireActions().confirmPendingImport()?.let { ok("importados", it) }
+                    ?: noPendingImport()
+                "cancelar_importacion" -> if (requireActions().cancelPendingImport()) ok("cancelada", true) else noPendingImport()
                 else -> error("Herramienta desconocida: $name")
             }
         }.getOrElse { error(it.toToolMessage(name)) }
         return result.toString()
     }
+
+    /** Aplica los cambios a la importación pendiente. Si un nombre falla no se cambia nada. */
+    private fun editImport(args: JSONObject): JSONObject {
+        val actions = requireActions()
+        var plan = actions.pendingImport() ?: return noPendingImport()
+        try {
+            args.optJSONArray("excluir")?.let { names ->
+                for (i in 0 until names.length()) plan = plan.exclude(names.getString(i))
+            }
+            args.optJSONArray("cantidades")?.let { items ->
+                for (i in 0 until items.length()) {
+                    val item = items.getJSONObject(i)
+                    plan = plan.withQuantity(item.getString("nombre"), item.getInt("cantidad"))
+                }
+            }
+        } catch (e: IllegalArgumentException) {
+            return error(e.message ?: "No se ha podido cambiar la importación")
+        }
+        actions.updatePendingImport(plan)
+        return ok("importacion", plan.details())
+    }
+
+    private fun noPendingImport() = error("No hay ninguna importación pendiente. Primero hay que elegir un archivo CSV.")
+
+    private fun requireActions() = actions ?: throw IllegalStateException("Esta acción no está disponible aquí.")
 
     private suspend fun saveProduct(args: JSONObject): JSONObject {
         val name = args.getString("nombre").trim()

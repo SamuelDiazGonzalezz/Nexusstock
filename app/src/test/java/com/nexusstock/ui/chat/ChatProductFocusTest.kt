@@ -3,6 +3,8 @@ package com.nexusstock.ui.chat
 import com.nexusstock.bot.FakeRepository
 import com.nexusstock.bot.NexusBot
 import com.nexusstock.bot.RuleBasedNexus
+import com.nexusstock.data.csv.CsvExporter
+import com.nexusstock.data.csv.CsvImporter
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.model.Sender
 import com.nexusstock.voice.SpeechEvent
@@ -29,8 +31,10 @@ class ChatProductFocusTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private val repo = FakeRepository()
+
     private val viewModel = ChatViewModel(
-        NexusBot(apiKey = { "" }, createAi = { error("sin IA en el test") }, local = RuleBasedNexus(FakeRepository())),
+        NexusBot(apiKey = { "" }, createAi = { error("sin IA en el test") }, local = RuleBasedNexus(repo)),
         FakeSettingsRepository(),
         object : SpeechRecognizerService {
             override val isAvailable = false
@@ -39,7 +43,9 @@ class ChatProductFocusTest {
         object : SpeechSynthesizer {
             override suspend fun speak(text: String) = Unit
             override fun stop() = Unit
-        }
+        },
+        CsvImporter(repo),
+        CsvExporter(repo)
     )
     private val tornillos = Product(id = 1, name = "Tornillos", quantity = 12, minStock = 5)
 

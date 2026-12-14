@@ -3,7 +3,15 @@ package com.nexusstock.ui.chat
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nexusstock.bot.AppActions
+import com.nexusstock.bot.AppActionsBridge
+import com.nexusstock.bot.ExportedCsv
 import com.nexusstock.bot.NexusBot
+import com.nexusstock.data.csv.CsvExport
+import com.nexusstock.data.csv.CsvExporter
+import com.nexusstock.data.csv.CsvFormatException
+import com.nexusstock.data.csv.CsvImporter
+import com.nexusstock.data.csv.ImportPlan
 import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.model.Sender
@@ -14,9 +22,11 @@ import com.nexusstock.voice.SpeechRecognizerService
 import com.nexusstock.voice.SpeechSynthesizer
 import com.nexusstock.voice.toSpeakable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import com.nexusstock.ui.csv.CsvFile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,15 +74,26 @@ data class ChatUiState(
     /** Aviso para el usuario sobre la voz (permiso, red, silencio…). */
     val voiceNotice: String? = null,
     /** Producto con el que se ha abierto el chat desde el inventario, si lo hay. */
-    val focusedProduct: Product? = null
+    val focusedProduct: Product? = null,
+    /** Importación leída y pendiente de que el usuario pulse Importar o Cancelar. */
+    val pendingImport: ImportPlan? = null,
+    /** CSV generado: la pantalla ofrece los botones Guardar archivo y Compartir. */
+    val export: CsvExport? = null,
+    /** El usuario ha pedido importar escribiendo: la pantalla ofrece un botón para elegir el archivo. */
+    val offerCsvPicker: Boolean = false,
+    /** Ya se ha enseñado la lista de repetidos de la importación pendiente: el botón deja de salir. */
+    val repeatedShown: Boolean = false
 )
 
 class ChatViewModel(
     private val bot: NexusBot,
     private val settings: SettingsRepository,
     private val recognizer: SpeechRecognizerService,
-    private val synthesizer: SpeechSynthesizer
-) : ViewModel() {
+    private val synthesizer: SpeechSynthesizer,
+    private val importer: CsvImporter,
+    private val exporter: CsvExporter,
+    private val actionsBridge: AppActionsBridge? = null
+) : ViewModel(), AppActions {
 
     private val _uiState = MutableStateFlow(ChatUiState(isVoiceAvailable = recognizer.isAvailable))
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -80,7 +101,15 @@ class ChatViewModel(
     /** Escucha o conversación en curso. Solo puede haber una a la vez. */
     private var voiceJob: Job? = null
 
+    /**
+     * Se pone a true cuando Nexus usa la importación pendiente durante una respuesta.
+     * Si la respuesta trata de otra cosa, los botones de la importación desaparecen.
+     */
+    @Volatile private var importTouched = false
+
     init {
+        // Nexus (reglas o Groq) pide importar/exportar a través de este ViewModel.
+        actionsBridge?.target = this
         // Sin clave, Nexus avisa al entrar de dónde se configura la IA.
         if (settings.groqApiKey.value.isBlank()) {
             addNexusMessage("Ahora estoy en **modo básico**. Para que entienda peticiones libres con IA, añade tu clave de Groq en **ajustes** (⚙ arriba a la derecha).")
@@ -138,8 +167,15 @@ class ChatViewModel(
         val message = text.trim()
         if (message.isEmpty() || _uiState.value.isTyping) return null
         _uiState.update {
-            it.copy(messages = it.messages + ChatMessage(text = message, sender = Sender.USER), input = "", isTyping = true)
+            it.copy(
+                messages = it.messages + ChatMessage(text = message, sender = Sender.USER),
+                input = "",
+                isTyping = true,
+                offerCsvPicker = false,
+                export = null
+            )
         }
+        importTouched = false
         return viewModelScope.async {
             if (!bot.isAiEnabled) delay(350) // pequeña pausa para que la respuesta se sienta natural
             val answer = try {
@@ -151,7 +187,12 @@ class ChatViewModel(
                 UNEXPECTED_ERROR
             }
             _uiState.update {
-                it.copy(messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS), isTyping = false)
+                it.copy(
+                    messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS),
+                    isTyping = false,
+                    // Después de otra operación no se quedan colgados Importar / Cancelar / Ver repetidos.
+                    pendingImport = if (importTouched) it.pendingImport else null
+                )
             }
             answer
         }
@@ -234,6 +275,7 @@ class ChatViewModel(
 
     override fun onCleared() {
         synthesizer.stop()
+        if (actionsBridge?.target === this) actionsBridge.target = null
     }
 
     private fun canStartVoice(): Boolean {
@@ -285,11 +327,123 @@ class ChatViewModel(
         data class Failure(val reason: SpeechError) : Heard
     }
 
+    // ---------- Exportar CSV ----------
+
+    /** Lo piden las reglas o Groq: genera el CSV y la pantalla deja guardarlo o compartirlo. */
+    override suspend fun exportCsv(): ExportedCsv? {
+        val csv = exporter.export() ?: return null
+        _uiState.update { it.copy(export = csv, pendingImport = null, offerCsvPicker = false) }
+        return ExportedCsv(csv.fileName, csv.productCount)
+    }
+
+    /** El usuario ya ha pulsado Guardar archivo o Compartir. */
+    fun onExportHandled() = _uiState.update { it.copy(export = null) }
+
+    // ---------- Importar CSV ----------
+
+    /** Lo piden las reglas o Groq: aparece el botón «Elegir archivo CSV». */
+    override fun requestCsvImport() = _uiState.update { it.copy(offerCsvPicker = true, pendingImport = null, export = null) }
+
+    override fun pendingImport(): ImportPlan? = _uiState.value.pendingImport
+
+    override fun keepPendingImport() { importTouched = true }
+
+    override fun updatePendingImport(plan: ImportPlan) {
+        importTouched = true
+        _uiState.update { it.copy(pendingImport = plan.takeIf { p -> p.hasChanges }) }
+    }
+
+    override suspend fun confirmPendingImport(): Int? {
+        val plan = _uiState.value.pendingImport ?: return null
+        val saved = importer.apply(plan)
+        _uiState.update { it.copy(pendingImport = null) }
+        return saved
+    }
+
+    override fun cancelPendingImport(): Boolean {
+        val hadImport = _uiState.value.pendingImport != null
+        _uiState.update { it.copy(pendingImport = null) }
+        return hadImport
+    }
+
+    /** El usuario ha pulsado el botón para elegir el archivo (o ha pasado a otra cosa). */
+    fun onCsvPickerOpened() = _uiState.update { it.copy(offerCsvPicker = false) }
+
+    /** El usuario ha elegido un archivo con el botón 📎. Se lee y se enseña el resumen, sin guardar. */
+    fun onCsvSelected(file: Result<CsvFile>) {
+        val name = file.getOrNull()?.name ?: "archivo"
+        _uiState.update {
+            it.copy(
+                messages = it.messages + ChatMessage(text = "📎 $name", sender = Sender.USER),
+                isTyping = true,
+                pendingImport = null,
+                offerCsvPicker = false,
+                export = null
+            )
+        }
+        viewModelScope.launch {
+            val plan = file.mapCatching { importer.plan(it.text) }
+            val answer = plan.fold(
+                onSuccess = { it.summary(name) },
+                onFailure = { error ->
+                    when (error) {
+                        is CsvFormatException -> "No puedo importar **$name**: ${error.message}\n\n$FORMAT_HELP"
+                        else -> "No he podido leer el archivo. ${error.message.orEmpty()}".trim()
+                    }
+                }
+            )
+            _uiState.update {
+                it.copy(
+                    messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS),
+                    isTyping = false,
+                    pendingImport = plan.getOrNull()?.takeIf { p -> p.hasChanges },
+                    repeatedShown = false
+                )
+            }
+        }
+    }
+
+    fun confirmImport() {
+        val plan = _uiState.value.pendingImport ?: return
+        _uiState.update { it.copy(pendingImport = null, isTyping = true) }
+        viewModelScope.launch {
+            val answer = runCatching { importer.apply(plan) }.fold(
+                onSuccess = { "Listo, he importado **$it** ${if (it == 1) "producto" else "productos"}." },
+                onFailure = { "No se ha importado nada porque ha fallado el guardado. Inténtalo otra vez." }
+            )
+            _uiState.update {
+                it.copy(messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS), isTyping = false)
+            }
+        }
+    }
+
+    /** Botón «Ver repetidos»: enseña qué productos del CSV ya están en el inventario. */
+    fun showRepeated() {
+        val plan = _uiState.value.pendingImport ?: return
+        replyLocally(plan.repeatedSummary())
+        _uiState.update { it.copy(repeatedShown = true) }
+    }
+
+    private fun replyLocally(text: String) = _uiState.update {
+        it.copy(messages = it.messages + ChatMessage(text = text, sender = Sender.NEXUS), isTyping = false)
+    }
+
+    fun cancelImport() = _uiState.update {
+        it.copy(
+            pendingImport = null,
+            messages = it.messages + ChatMessage(text = "Importación cancelada. No he cambiado nada.", sender = Sender.NEXUS)
+        )
+    }
+
     private companion object {
         /** Silencios seguidos antes de pausar el modo conversación, para no dejar el micrófono abierto. */
         const val MAX_SILENCES = 2
         const val TAG = "ChatViewModel"
         const val UNEXPECTED_ERROR = "No he podido completar la petición por un problema inesperado. Inténtalo de nuevo."
+        /** "¿cuáles se repiten?", "¿qué productos ya existen?"… mientras hay una importación pendiente. */
+        const val FORMAT_HELP = "La primera fila tiene que llevar los nombres de las columnas, por ejemplo:\n" +
+            "nombre;categorias;cantidad;stock_minimo;precio\n" +
+            "Agua 1L;Bebidas|Frío;24;6;0,65"
     }
 }
 

@@ -27,7 +27,14 @@ class InventoryRepositoryImpl(private val dao: ProductDao) : InventoryRepository
         dao.saveWithCategories(entity, normalizeCategories(product.categories))
     }
 
+    override suspend fun saveAll(products: List<Product>) {
+        val now = System.currentTimeMillis()
+        dao.saveAllWithCategories(products.map { it.copy(updatedAt = now).toEntity() to normalizeCategories(it.categories) })
+    }
+
     override suspend fun delete(product: Product) = dao.delete(product.toEntity())
+
+    override suspend fun deleteAll(): Int = dao.deleteAll()
 
     override suspend fun adjustStock(name: String, delta: Int): Product? {
         val existing = findByName(name)

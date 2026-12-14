@@ -97,6 +97,14 @@ class MigrationsTest {
     }
 
     @Test
+    fun `vaciar el inventario borra productos y relaciones pero conserva las categorias`() {
+        db.exec("DELETE FROM products") // misma consulta que ProductDao.deleteAll()
+        assertEquals(listOf(listOf(0L)), db.rows("SELECT COUNT(*) FROM products"))
+        assertEquals(listOf(listOf(0L)), db.rows("SELECT COUNT(*) FROM product_categories"))
+        assertEquals(listOf(listOf(2L)), db.rows("SELECT COUNT(*) FROM categories"))
+    }
+
+    @Test
     fun `los ids nuevos siguen despues de los antiguos`() {
         db.exec("INSERT INTO products (name, quantity, minStock, price, updatedAt) VALUES ('Nuevo', 1, 0, 0, 0)")
         assertEquals(listOf(listOf(10L)), db.rows("SELECT id FROM products WHERE name = 'Nuevo'"))

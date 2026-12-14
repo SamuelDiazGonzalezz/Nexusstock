@@ -1,5 +1,7 @@
 package com.nexusstock.ui.inventory
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,11 +14,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,14 +32,19 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,7 +55,10 @@ import com.nexusstock.ui.components.AdaptiveNumberText
 import com.nexusstock.ui.components.NexusCard
 import com.nexusstock.ui.components.formatCompact
 import com.nexusstock.ui.components.formatFull
+import com.nexusstock.ui.csv.CsvFiles
+import com.nexusstock.ui.csv.rememberCsvExportActions
 import com.nexusstock.ui.theme.NexusWarning
+import kotlinx.coroutines.launch
 
 @Composable
 fun InventoryScreen(
@@ -62,9 +76,63 @@ fun InventoryScreen(
         }
     }
 
+    val export by viewModel.export.collectAsStateWithLifecycle()
+    val csvImport by viewModel.csvImport.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
+    }
+
+    var showSettings by remember { mutableStateOf(false) }
+    // 0 = sin diálogo, 1 = primera confirmación, 2 = «¿seguro?» definitivo.
+    var deleteAllStep by remember { mutableStateOf(0) }
+    if (showSettings) {
+        val hasProducts = state.totalCount > 0
+        InventorySettingsSheet(
+            hasProducts = hasProducts,
+            onImport = { pickCsv.launch(CsvFiles.MIME_TYPES) },
+            onSave = { viewModel.exportCsv(ExportTarget.SAVE) },
+            onShare = { viewModel.exportCsv(ExportTarget.SHARE) },
+            onDeleteAll = { deleteAllStep = 1 },
+            onDismiss = { showSettings = false }
+        )
+    }
+    if (deleteAllStep > 0) {
+        DeleteAllDialog(
+            step = deleteAllStep,
+            productCount = state.totalCount,
+            onConfirm = {
+                if (deleteAllStep == 1) {
+                    deleteAllStep = 2
+                } else {
+                    deleteAllStep = 0
+                    viewModel.deleteAll()
+                }
+            },
+            onDismiss = { deleteAllStep = 0 }
+        )
+    }
+
+    val exportActions = rememberCsvExportActions()
+    LaunchedEffect(export) {
+        export?.let {
+            when (it.target) {
+                ExportTarget.SAVE -> exportActions.save(it.csv)
+                ExportTarget.SHARE -> exportActions.share(it.csv)
+            }
+            viewModel.onExportHandled()
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Text("Inventario", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Inventario", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Ajustes del inventario")
+                }
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = viewModel::onQueryChange,
@@ -122,6 +190,74 @@ fun InventoryScreen(
             }
         )
     }
+
+    csvImport?.let { ImportDialog(it, onConfirm = viewModel::confirmImport, onDismiss = viewModel::dismissImport) }
+}
+
+/** Doble confirmación antes de vaciar el inventario, porque no se puede deshacer. */
+@Composable
+private fun DeleteAllDialog(step: Int, productCount: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val products = "$productCount ${if (productCount == 1) "producto" else "productos"}"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        title = { Text(if (step == 1) "¿Eliminar todo el inventario?" else "¿Seguro que quieres eliminarlo todo?") },
+        text = {
+            Text(
+                if (step == 1) {
+                    "Se borrarán $products. Si quieres conservar una copia, guárdala antes como CSV desde los ajustes."
+                } else {
+                    "Es la última confirmación: los $products se borrarán para siempre y no se puede deshacer."
+                }
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(if (step == 1) "Continuar" else "Sí, eliminar todo", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+}
+
+@Composable
+private fun ImportDialog(csvImport: InventoryImport, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val ready = csvImport as? InventoryImport.Ready
+    var showRepeated by remember(csvImport) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        title = { Text(if (ready != null) "Importar CSV" else "No se puede importar") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    when (csvImport) {
+                        is InventoryImport.Ready -> csvImport.plan.summary(csvImport.fileName).replace("**", "")
+                        is InventoryImport.Failed -> csvImport.message
+                    }
+                )
+                if (ready != null && ready.plan.toUpdate.isNotEmpty()) {
+                    if (showRepeated) {
+                        Text(ready.plan.repeatedSummary().replace("**", ""), Modifier.padding(top = 12.dp))
+                    } else {
+                        TextButton(onClick = { showRepeated = true }) {
+                            Text("Ver cuáles se repiten (${ready.plan.toUpdate.size})")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (ready != null && ready.plan.hasChanges) {
+                TextButton(onClick = onConfirm) { Text("Importar ${ready.plan.products.size}") }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Cerrar") }
+            }
+        },
+        dismissButton = {
+            if (ready != null && ready.plan.hasChanges) TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
 }
 
 @Composable

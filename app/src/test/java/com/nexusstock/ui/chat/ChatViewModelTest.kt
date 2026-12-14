@@ -1,6 +1,8 @@
 package com.nexusstock.ui.chat
 
 import com.nexusstock.bot.FakeRepository
+import com.nexusstock.data.csv.CsvExporter
+import com.nexusstock.data.csv.CsvImporter
 import com.nexusstock.bot.NexusBot
 import com.nexusstock.bot.RuleBasedNexus
 import com.nexusstock.data.model.Sender
@@ -61,9 +63,17 @@ class ChatViewModelTest {
 
     private val recognizer = FakeRecognizer()
     private val synthesizer = FakeSynthesizer()
-    private val bot = NexusBot(apiKey = { "" }, createAi = { error("sin IA en el test") }, local = RuleBasedNexus(FakeRepository()))
+    private val repo = FakeRepository()
+    private val bot = NexusBot(apiKey = { "" }, createAi = { error("sin IA en el test") }, local = RuleBasedNexus(repo))
 
-    private fun viewModel(rec: FakeRecognizer = recognizer) = ChatViewModel(bot, FakeSettingsRepository(initialKey = "gsk_test"), rec, synthesizer)
+    private fun viewModel(rec: FakeRecognizer = recognizer) = ChatViewModel(
+        bot,
+        FakeSettingsRepository(initialKey = "gsk_test"),
+        rec,
+        synthesizer,
+        CsvImporter(repo),
+        CsvExporter(repo)
+    )
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

@@ -41,6 +41,10 @@ abstract class ProductDao {
     @Delete
     abstract suspend fun delete(product: ProductEntity)
 
+    /** Borra todos los productos. Sus enlaces a categorías se van en cascada; las categorías se conservan. */
+    @Query("DELETE FROM products")
+    abstract suspend fun deleteAll(): Int
+
     // --- Categorías ---
 
     @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE")
@@ -72,6 +76,12 @@ abstract class ProductDao {
         }
         linkCategories(refs)
         return productId
+    }
+
+    /** Guarda varios productos con sus categorías en una sola transacción (importar CSV). */
+    @Transaction
+    open suspend fun saveAllWithCategories(products: List<Pair<ProductEntity, List<String>>>) {
+        products.forEach { (product, categories) -> saveWithCategories(product, categories) }
     }
 
     /** Crea una categoría si no existe todavía (sin asignarla a ningún producto). */

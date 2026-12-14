@@ -5,8 +5,14 @@ import android.database.sqlite.SQLiteConstraintException
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nexusstock.data.csv.CsvExport
+import com.nexusstock.data.csv.CsvExporter
+import com.nexusstock.data.csv.CsvFormatException
+import com.nexusstock.data.csv.CsvImporter
+import com.nexusstock.data.csv.ImportPlan
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.repository.InventoryRepository
+import com.nexusstock.ui.csv.CsvFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +31,9 @@ data class InventoryUiState(
     /** Aviso para el usuario dentro del editor cuando no se puede guardar o eliminar. */
     val editorError: String? = null,
     /** Aviso breve (Snackbar) para fallos fuera del editor. */
-    val notice: String? = null
+    val notice: String? = null,
+    /** Productos del inventario completo, sin el filtro de búsqueda. */
+    val totalCount: Int = 0
 )
 
 /** Estado del diálogo de edición. */
@@ -35,8 +43,23 @@ private data class EditorState(val isOpen: Boolean = false, val product: Product
 const val PRODUCT_ID_ARG = "productId"
 const val NO_PRODUCT = -1L
 
+/** Qué hacer con el CSV exportado desde Inventario: cada opción tiene su botón. */
+enum class ExportTarget { SAVE, SHARE }
+
+data class PendingExport(val csv: CsvExport, val target: ExportTarget)
+
+/** Estado de una importación de CSV lanzada desde Inventario. */
+sealed interface InventoryImport {
+    /** Archivo leído: se enseña el resumen y se espera a que el usuario confirme. */
+    data class Ready(val fileName: String, val plan: ImportPlan) : InventoryImport
+    /** No se ha podido leer o guardar: se explica el motivo. */
+    data class Failed(val message: String) : InventoryImport
+}
+
 class InventoryViewModel(
     private val repository: InventoryRepository,
+    private val exporter: CsvExporter,
+    private val importer: CsvImporter,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
@@ -58,6 +81,7 @@ class InventoryViewModel(
                         it.categories.any { category -> category.contains(q, ignoreCase = true) }
                 },
                 categories = categories,
+                totalCount = products.size,
                 editing = editorState.product,
                 isEditorOpen = editorState.isOpen,
                 editorError = editorState.error,
@@ -81,6 +105,45 @@ class InventoryViewModel(
             repository.observeProducts().first().find { it.id == productId }?.let(::openEditor)
         }
     }
+
+    private val _export = MutableStateFlow<PendingExport?>(null)
+    /** CSV generado y lo que el usuario quiere hacer con él (guardar o compartir). */
+    val export: StateFlow<PendingExport?> = _export.asStateFlow()
+
+    /** Exporta el inventario completo (no solo lo filtrado por la búsqueda). */
+    fun exportCsv(target: ExportTarget) = viewModelScope.launch {
+        _export.value = runCatching { exporter.export() }.getOrNull()?.let { PendingExport(it, target) }
+    }
+
+    fun onExportHandled() { _export.value = null }
+
+    private val _csvImport = MutableStateFlow<InventoryImport?>(null)
+    val csvImport: StateFlow<InventoryImport?> = _csvImport.asStateFlow()
+
+    /** Lee el CSV elegido y prepara el resumen. No guarda nada hasta [confirmImport]. */
+    fun onCsvSelected(file: Result<CsvFile>) = viewModelScope.launch {
+        _csvImport.value = file.mapCatching { InventoryImport.Ready(it.name, importer.plan(it.text)) }
+            .getOrElse { error ->
+                InventoryImport.Failed(
+                    when (error) {
+                        is CsvFormatException -> error.message.orEmpty()
+                        else -> "No he podido leer el archivo. ${error.message.orEmpty()}".trim()
+                    }
+                )
+            }
+    }
+
+    fun confirmImport() {
+        val ready = _csvImport.value as? InventoryImport.Ready ?: return
+        _csvImport.value = null
+        viewModelScope.launch {
+            runCatching { importer.apply(ready.plan) }.onFailure {
+                _csvImport.value = InventoryImport.Failed("No se ha importado nada porque ha fallado el guardado. Inténtalo otra vez.")
+            }
+        }
+    }
+
+    fun dismissImport() { _csvImport.value = null }
 
     /** Se expone aparte para que el TextField no sufra saltos de cursor. */
     val searchQuery: StateFlow<String> = query.asStateFlow()
@@ -113,6 +176,15 @@ class InventoryViewModel(
             .onFailure { e ->
                 Log.e(TAG, "No se pudo eliminar ${product.name}", e)
                 editor.update { it.copy(error = "No se ha podido eliminar \"${product.name}\". Inténtalo de nuevo.") }
+            }
+    }
+
+    /** Vacía el inventario después de que el usuario lo confirme. */
+    fun deleteAll() = viewModelScope.launch {
+        runCatching { repository.deleteAll() }
+            .onFailure { e ->
+                Log.e(TAG, "No se pudo vaciar el inventario", e)
+                notice.value = "No se ha podido eliminar el inventario. Inténtalo de nuevo."
             }
     }
 
