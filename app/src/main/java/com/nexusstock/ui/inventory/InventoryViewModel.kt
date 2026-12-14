@@ -13,9 +13,12 @@ import com.nexusstock.data.csv.ImportPlan
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.repository.InventoryRepository
 import com.nexusstock.ui.csv.CsvFile
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -66,6 +69,10 @@ class InventoryViewModel(
     private val query = MutableStateFlow("")
     private val editor = MutableStateFlow(EditorState())
     private val notice = MutableStateFlow<String?>(null)
+    private val deleted = MutableSharedFlow<Product>(extraBufferCapacity = 1)
+
+    /** Productos recién borrados, para ofrecer "Deshacer" en un Snackbar. */
+    val deletedProducts: SharedFlow<Product> = deleted.asSharedFlow()
 
     val uiState: StateFlow<InventoryUiState> =
         combine(
@@ -172,10 +179,22 @@ class InventoryViewModel(
 
     fun delete(product: Product) = viewModelScope.launch {
         runCatching { repository.delete(product) }
-            .onSuccess { closeEditor() }
+            .onSuccess {
+                closeEditor()
+                deleted.emit(product)
+            }
             .onFailure { e ->
                 Log.e(TAG, "No se pudo eliminar ${product.name}", e)
                 editor.update { it.copy(error = "No se ha podido eliminar \"${product.name}\". Inténtalo de nuevo.") }
+            }
+    }
+
+    /** Vuelve a guardar un producto recién eliminado (acción "Deshacer" del Snackbar). */
+    fun undoDelete(product: Product) = viewModelScope.launch {
+        runCatching { repository.restore(product) }
+            .onFailure { e ->
+                Log.e(TAG, "No se pudo recuperar ${product.name}", e)
+                notice.value = "No se ha podido recuperar \"${product.name}\"."
             }
     }
 

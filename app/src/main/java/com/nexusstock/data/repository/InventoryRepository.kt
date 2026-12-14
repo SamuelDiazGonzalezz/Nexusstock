@@ -21,6 +21,9 @@ interface InventoryRepository {
     /** Vacía el inventario. Devuelve cuántos productos se han borrado. Las categorías se conservan. */
     suspend fun deleteAll(): Int
 
+    /** Vuelve a insertar un producto borrado conservando su id (para "Deshacer"). */
+    suspend fun restore(product: Product)
+
     /** Suma (o resta, si [delta] es negativo) unidades. Crea el producto si no existe y delta > 0. */
     suspend fun adjustStock(name: String, delta: Int): Product?
 }

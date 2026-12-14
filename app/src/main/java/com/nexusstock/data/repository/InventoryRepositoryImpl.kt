@@ -35,6 +35,9 @@ class InventoryRepositoryImpl(private val dao: ProductDao) : InventoryRepository
     override suspend fun delete(product: Product) = dao.delete(product.toEntity())
 
     override suspend fun deleteAll(): Int = dao.deleteAll()
+    override suspend fun restore(product: Product) {
+        dao.insert(product.toEntity())
+    }
 
     override suspend fun adjustStock(name: String, delta: Int): Product? {
         val existing = findByName(name)
