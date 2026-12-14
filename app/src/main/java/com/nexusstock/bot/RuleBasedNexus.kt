@@ -99,7 +99,7 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
             • "busca torn"
             • "elimina tornillos"
             • 📎 para importar productos desde un CSV
-            • "exporta el inventario" para compartirlo en CSV
+            • "exporta el inventario" para guardarlo o compartirlo en CSV
         """.trimIndent()
     }
 }

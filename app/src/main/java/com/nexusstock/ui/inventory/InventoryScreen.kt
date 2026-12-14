@@ -30,7 +30,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -43,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.Product
 import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.components.NexusCard
+import com.nexusstock.ui.csv.CsvExportDialog
 import com.nexusstock.ui.csv.CsvFiles
 import com.nexusstock.ui.theme.NexusWarning
 import kotlinx.coroutines.launch
@@ -59,12 +59,7 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
         if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
     }
 
-    LaunchedEffect(export) {
-        export?.let {
-            runCatching { CsvFiles.share(context, it) }
-            viewModel.onExportHandled()
-        }
-    }
+    export?.let { CsvExportDialog(it, onDone = viewModel::onExportHandled) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {

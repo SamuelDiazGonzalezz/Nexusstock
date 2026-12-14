@@ -27,7 +27,7 @@ data class ChatUiState(
     val isAiEnabled: Boolean = false,
     /** Importación leída y pendiente de que el usuario pulse Importar o Cancelar. */
     val pendingImport: ImportPlan? = null,
-    /** CSV generado que la pantalla tiene que abrir en el menú de compartir. */
+    /** CSV generado: la pantalla pregunta si guardarlo como archivo o compartirlo. */
     val export: CsvExport? = null
 )
 
@@ -64,13 +64,13 @@ class ChatViewModel(
 
     // ---------- Exportar CSV ----------
 
-    /** Funciona sin la IA: genera el CSV en el móvil y la pantalla abre el menú de compartir. */
+    /** Funciona sin la IA: genera el CSV en el móvil y la pantalla deja guardarlo o compartirlo. */
     private fun exportInventory() = viewModelScope.launch {
         val export = runCatching { exporter.export() }
         val answer = export.fold(
             onSuccess = { csv ->
                 if (csv == null) "No hay productos que exportar todavía."
-                else "Aquí tienes el inventario (**${csv.productCount}** ${if (csv.productCount == 1) "producto" else "productos"}) en **${csv.fileName}**. Elige dónde compartirlo."
+                else "Aquí tienes el inventario (**${csv.productCount}** ${if (csv.productCount == 1) "producto" else "productos"}) en **${csv.fileName}**. Elige si lo guardas como archivo o lo compartes."
             },
             onFailure = { "No he podido generar el archivo. Inténtalo otra vez." }
         )
@@ -83,7 +83,7 @@ class ChatViewModel(
         }
     }
 
-    /** La pantalla ya ha abierto el menú de compartir. */
+    /** El usuario ya ha guardado, compartido o cerrado el diálogo de exportar. */
     fun onExportHandled() = _uiState.update { it.copy(export = null) }
 
     // ---------- Importar CSV ----------

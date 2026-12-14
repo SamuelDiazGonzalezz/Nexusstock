@@ -57,6 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Sender
 import com.nexusstock.ui.AppViewModelProvider
+import com.nexusstock.ui.csv.CsvExportDialog
 import com.nexusstock.ui.csv.CsvFiles
 import kotlinx.coroutines.launch
 
@@ -72,12 +73,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
         if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
     }
 
-    LaunchedEffect(state.export) {
-        state.export?.let { export ->
-            runCatching { CsvFiles.share(context, export) }
-            viewModel.onExportHandled()
-        }
-    }
+    state.export?.let { export -> CsvExportDialog(export, onDone = viewModel::onExportHandled) }
 
     LaunchedEffect(state.messages.size, state.isTyping) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)

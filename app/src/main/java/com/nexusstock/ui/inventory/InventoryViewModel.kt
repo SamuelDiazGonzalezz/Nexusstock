@@ -61,7 +61,7 @@ class InventoryViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InventoryUiState())
 
     private val _export = MutableStateFlow<CsvExport?>(null)
-    /** CSV generado que la pantalla tiene que abrir en el menú de compartir. */
+    /** CSV generado: la pantalla pregunta si guardarlo como archivo o compartirlo. */
     val export: StateFlow<CsvExport?> = _export.asStateFlow()
 
     /** Exporta el inventario completo (no solo lo filtrado por la búsqueda). */

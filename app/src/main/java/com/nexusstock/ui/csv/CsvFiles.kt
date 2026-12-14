@@ -47,6 +47,12 @@ object CsvFiles {
         return out.toByteArray()
     }
 
+    /** Escribe el CSV en el archivo que el usuario ha creado con el selector de Android. */
+    suspend fun save(context: Context, uri: Uri, export: CsvExport) = withContext(Dispatchers.IO) {
+        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(export.content.toByteArray(Charsets.UTF_8)) }
+            ?: error("No se ha podido abrir el archivo.")
+    }
+
     /** Guarda el CSV en la caché de la app y abre el menú de compartir de Android. */
     suspend fun share(context: Context, export: CsvExport) {
         val file = withContext(Dispatchers.IO) {
