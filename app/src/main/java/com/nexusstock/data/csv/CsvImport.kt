@@ -25,7 +25,9 @@ object ReplaceExisting : DuplicatePolicy {
 data class ImportPlan(
     val toCreate: List<Product>,
     val toUpdate: List<Product>,
-    val errors: List<CsvRowError>
+    val errors: List<CsvRowError>,
+    /** Cómo estaban antes los productos de [toUpdate], por id, para enseñar qué cambia. */
+    val previous: Map<Long, Product> = emptyMap()
 ) {
     val products: List<Product> get() = toCreate + toUpdate
     val hasChanges: Boolean get() = products.isNotEmpty()
@@ -42,6 +44,25 @@ data class ImportPlan(
             if (errors.size > MAX_ERRORS_SHOWN) append("   y ${errors.size - MAX_ERRORS_SHOWN} más\n")
         }
         append(if (hasChanges) "\n¿Lo importo?" else "\nNo hay nada que importar. Revisa el archivo y vuelve a intentarlo.")
+    }
+
+    /** Lista de los productos que ya existen, con la cantidad que tenían y la que tendrán. */
+    fun repeatedSummary(): String = buildString {
+        if (toUpdate.isEmpty()) {
+            append("Ningún producto del archivo está ya en el inventario: todos son nuevos.")
+            return@buildString
+        }
+        append(plural(toUpdate.size, "Este producto ya existe y se reemplaza:", "Estos productos ya existen y se reemplazan:"))
+        toUpdate.forEach { product ->
+            val before = previous[product.id]
+            append("\n• **${product.name}**: ")
+            when {
+                before == null -> append("${product.quantity} uds.")
+                before == product -> append("${product.quantity} uds. (sin cambios)")
+                before.quantity == product.quantity -> append("${product.quantity} uds. (cambian otros datos)")
+                else -> append("${before.quantity} → ${product.quantity} uds.")
+            }
+        }
     }
 
     private fun plural(n: Int, one: String, many: String) = if (n == 1) one else many
@@ -61,10 +82,12 @@ class CsvImporter(
         val existing = repository.getAll().associateBy { it.name.lowercase() }
         val toCreate = mutableListOf<Product>()
         val toUpdate = mutableListOf<Product>()
+        val previous = mutableMapOf<Long, Product>()
         parsed.rows.forEach { row ->
             val current = existing[row.name.lowercase()]
             if (current != null) {
                 toUpdate += policy.merge(current, row)
+                previous[current.id] = current
             } else {
                 toCreate += Product(
                     name = row.name,
@@ -75,7 +98,7 @@ class CsvImporter(
                 )
             }
         }
-        return ImportPlan(toCreate, toUpdate, parsed.errors)
+        return ImportPlan(toCreate, toUpdate, parsed.errors, previous)
     }
 
     /** Guarda todo en una sola transacción. Devuelve cuántos productos se han guardado. */

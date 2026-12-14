@@ -78,4 +78,19 @@ class CsvImporterTest {
         listOf("exporta el inventario", "añade 10 tornillos", "importante: revisa el stock", "lista")
             .forEach { assertFalse(it, CsvImporter.isImportRequest(it)) }
     }
+
+    @Test
+    fun `lista los productos repetidos con la cantidad de antes y la nueva`() = runBlocking {
+        repo.save(Product(name = "Agua", quantity = 12))
+        repo.save(Product(name = "Pan", quantity = 5))
+        val plan = importer.plan("nombre;cantidad\nAgua;24\nPan;5\nZumo;3")
+
+        val repeated = plan.repeatedSummary()
+        assertTrue(repeated, repeated.contains("**Agua**: 12 → 24 uds."))
+        assertTrue(repeated, repeated.contains("**Pan**: 5 uds. (sin cambios)"))
+        assertFalse(repeated, repeated.contains("Zumo"))
+
+        val onlyNew = importer.plan("nombre;cantidad\nZumo;3").repeatedSummary()
+        assertTrue(onlyNew.contains("todos son nuevos"))
+    }
 }
