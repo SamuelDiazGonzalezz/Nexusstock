@@ -13,7 +13,7 @@ import com.nexusstock.ui.inventory.InventoryViewModel
 object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer { DashboardViewModel(app().container.inventoryRepository) }
-        initializer { InventoryViewModel(app().container.inventoryRepository, app().container.csvExporter) }
+        initializer { InventoryViewModel(app().container.inventoryRepository, app().container.csvExporter, app().container.csvImporter) }
         initializer { ChatViewModel(app().container.nexusBot, app().container.csvImporter, app().container.csvExporter) }
     }
 }

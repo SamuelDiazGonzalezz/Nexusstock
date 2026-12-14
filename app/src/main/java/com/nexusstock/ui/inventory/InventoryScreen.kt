@@ -1,5 +1,7 @@
 package com.nexusstock.ui.inventory
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,9 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,13 +45,19 @@ import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.components.NexusCard
 import com.nexusstock.ui.csv.CsvFiles
 import com.nexusstock.ui.theme.NexusWarning
+import kotlinx.coroutines.launch
 
 @Composable
 fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
     val export by viewModel.export.collectAsStateWithLifecycle()
+    val csvImport by viewModel.csvImport.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
+    }
 
     LaunchedEffect(export) {
         export?.let {
@@ -58,6 +70,9 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Inventario", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = { pickCsv.launch(CsvFiles.MIME_TYPES) }) {
+                    Icon(Icons.Outlined.UploadFile, contentDescription = "Importar inventario desde un archivo CSV")
+                }
                 IconButton(
                     onClick = viewModel::exportCsv,
                     enabled = state.products.isNotEmpty() || query.isNotBlank()
@@ -114,6 +129,36 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
             onDelete = { viewModel.delete(it) }
         )
     }
+
+    csvImport?.let { ImportDialog(it, onConfirm = viewModel::confirmImport, onDismiss = viewModel::dismissImport) }
+}
+
+@Composable
+private fun ImportDialog(csvImport: InventoryImport, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val ready = csvImport as? InventoryImport.Ready
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        title = { Text(if (ready != null) "Importar CSV" else "No se puede importar") },
+        text = {
+            Text(
+                when (csvImport) {
+                    is InventoryImport.Ready -> csvImport.plan.summary(csvImport.fileName).replace("**", "")
+                    is InventoryImport.Failed -> csvImport.message
+                }
+            )
+        },
+        confirmButton = {
+            if (ready != null && ready.plan.hasChanges) {
+                TextButton(onClick = onConfirm) { Text("Importar ${ready.plan.products.size}") }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Cerrar") }
+            }
+        },
+        dismissButton = {
+            if (ready != null && ready.plan.hasChanges) TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
 }
 
 @Composable

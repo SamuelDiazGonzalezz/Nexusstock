@@ -4,8 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexusstock.data.csv.CsvExport
 import com.nexusstock.data.csv.CsvExporter
+import com.nexusstock.data.csv.CsvFormatException
+import com.nexusstock.data.csv.CsvImporter
+import com.nexusstock.data.csv.ImportPlan
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.repository.InventoryRepository
+import com.nexusstock.ui.csv.CsvFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,9 +25,18 @@ data class InventoryUiState(
     val isEditorOpen: Boolean = false
 )
 
+/** Estado de una importación de CSV lanzada desde Inventario. */
+sealed interface InventoryImport {
+    /** Archivo leído: se enseña el resumen y se espera a que el usuario confirme. */
+    data class Ready(val fileName: String, val plan: ImportPlan) : InventoryImport
+    /** No se ha podido leer o guardar: se explica el motivo. */
+    data class Failed(val message: String) : InventoryImport
+}
+
 class InventoryViewModel(
     private val repository: InventoryRepository,
-    private val exporter: CsvExporter
+    private val exporter: CsvExporter,
+    private val importer: CsvImporter
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -57,6 +70,34 @@ class InventoryViewModel(
     }
 
     fun onExportHandled() { _export.value = null }
+
+    private val _csvImport = MutableStateFlow<InventoryImport?>(null)
+    val csvImport: StateFlow<InventoryImport?> = _csvImport.asStateFlow()
+
+    /** Lee el CSV elegido y prepara el resumen. No guarda nada hasta [confirmImport]. */
+    fun onCsvSelected(file: Result<CsvFile>) = viewModelScope.launch {
+        _csvImport.value = file.mapCatching { InventoryImport.Ready(it.name, importer.plan(it.text)) }
+            .getOrElse { error ->
+                InventoryImport.Failed(
+                    when (error) {
+                        is CsvFormatException -> error.message.orEmpty()
+                        else -> "No he podido leer el archivo. ${error.message.orEmpty()}".trim()
+                    }
+                )
+            }
+    }
+
+    fun confirmImport() {
+        val ready = _csvImport.value as? InventoryImport.Ready ?: return
+        _csvImport.value = null
+        viewModelScope.launch {
+            runCatching { importer.apply(ready.plan) }.onFailure {
+                _csvImport.value = InventoryImport.Failed("No se ha importado nada porque ha fallado el guardado. Inténtalo otra vez.")
+            }
+        }
+    }
+
+    fun dismissImport() { _csvImport.value = null }
 
     /** Se expone aparte para que el TextField no sufra saltos de cursor. */
     val searchQuery: StateFlow<String> = query.asStateFlow()
