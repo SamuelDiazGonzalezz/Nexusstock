@@ -4,6 +4,7 @@ import com.nexusstock.data.model.Product
 import com.nexusstock.data.repository.InventoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,6 +17,8 @@ internal class FakeRepository : InventoryRepository {
     private var nextId = 1L
 
     override fun observeProducts(): Flow<List<Product>> = products
+    override fun observeCategories(): Flow<List<String>> =
+        products.map { list -> list.flatMap { it.categories }.distinct().sorted() }
     override suspend fun getAll() = products.value
     override suspend fun findByName(name: String) =
         products.value.firstOrNull { it.name.equals(name, true) } ?: search(name).firstOrNull()

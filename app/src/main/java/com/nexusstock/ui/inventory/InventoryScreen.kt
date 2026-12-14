@@ -108,6 +108,7 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
     if (state.isEditorOpen) {
         ProductEditorDialog(
             product = state.editing,
+            availableCategories = state.categories,
             onDismiss = viewModel::closeEditor,
             onSave = { viewModel.save(it) },
             onDelete = { viewModel.delete(it) },
@@ -127,7 +128,7 @@ private fun ProductRow(product: Product, onClick: () -> Unit, onIncrease: () -> 
                 Column(Modifier.weight(1f)) {
                     Text(product.name, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        product.category,
+                        product.categoriesLabel,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

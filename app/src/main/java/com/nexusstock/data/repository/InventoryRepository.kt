@@ -6,9 +6,14 @@ import kotlinx.coroutines.flow.Flow
 /** Contrato del repositorio: la UI y el bot solo dependen de esta interfaz. */
 interface InventoryRepository {
     fun observeProducts(): Flow<List<Product>>
+
+    /** Todas las categorías existentes, ordenadas alfabéticamente. */
+    fun observeCategories(): Flow<List<String>>
+
     suspend fun getAll(): List<Product>
     suspend fun findByName(name: String): Product?
     suspend fun search(query: String): List<Product>
+    /** Guarda el producto con sus categorías; las categorías nuevas se crean. */
     suspend fun save(product: Product)
     suspend fun delete(product: Product)
 

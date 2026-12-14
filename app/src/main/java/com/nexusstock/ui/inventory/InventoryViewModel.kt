@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 
 data class InventoryUiState(
     val products: List<Product> = emptyList(),
+    val categories: List<String> = emptyList(),
     val editing: Product? = null,
     val isEditorOpen: Boolean = false,
     /** Aviso para el usuario dentro del editor cuando no se puede guardar o eliminar. */
@@ -44,11 +45,19 @@ class InventoryViewModel(
     private val notice = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<InventoryUiState> =
-        combine(repository.observeProducts(), query, editor, notice) { products, q, editorState, currentNotice ->
+        combine(
+            repository.observeProducts(),
+            repository.observeCategories(),
+            query,
+            editor,
+            notice
+        ) { products, categories, q, editorState, currentNotice ->
             InventoryUiState(
                 products = if (q.isBlank()) products else products.filter {
-                    it.name.contains(q, ignoreCase = true) || it.category.contains(q, ignoreCase = true)
+                    it.name.contains(q, ignoreCase = true) ||
+                        it.categories.any { category -> category.contains(q, ignoreCase = true) }
                 },
+                categories = categories,
                 editing = editorState.product,
                 isEditorOpen = editorState.isOpen,
                 editorError = editorState.error,

@@ -59,7 +59,8 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
         QUERY.find(text)?.let { m ->
             val name = nameFrom(m, 1)
             val product = repository.findByName(name) ?: return "No tengo \"$name\" registrado."
-            return "Hay ${product.quantity} uds. de **${product.name}** (mínimo ${product.minStock})."
+            val minimum = if (product.minStock > 0) "mínimo ${product.minStock}" else "sin aviso de stock bajo"
+            return "Hay ${product.quantity} uds. de **${product.name}** ($minimum)."
         }
 
         SEARCH.find(text)?.let { m ->

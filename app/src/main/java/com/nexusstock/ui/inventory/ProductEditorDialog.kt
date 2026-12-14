@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -26,6 +28,7 @@ import com.nexusstock.data.model.Product
 @Composable
 fun ProductEditorDialog(
     product: Product?,
+    availableCategories: List<String>,
     onDismiss: () -> Unit,
     onSave: (Product) -> Unit,
     onDelete: (Product) -> Unit,
@@ -33,9 +36,9 @@ fun ProductEditorDialog(
 ) {
     var name by remember { mutableStateOf(product?.name.orEmpty()) }
     var nameTouched by remember { mutableStateOf(false) }
-    var category by remember { mutableStateOf(product?.category ?: "General") }
+    var categories by remember { mutableStateOf(product?.categories.orEmpty()) }
     var quantity by remember { mutableStateOf(product?.quantity?.toString() ?: "0") }
-    var minStock by remember { mutableStateOf(product?.minStock?.toString() ?: "5") }
+    var minStock by remember { mutableStateOf(product?.minStock?.toString() ?: "0") }
     var price by remember { mutableStateOf(product?.price?.toString() ?: "0") }
 
     // Se valida mientras se escribe para explicar el problema antes de pulsar Guardar.
@@ -49,7 +52,10 @@ fun ProductEditorDialog(
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         title = { Text(if (product == null) "Nuevo producto" else "Editar producto") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 // El aviso del nombre solo aparece si el usuario lo ha borrado, no al abrir un producto nuevo.
                 val showNameError = nameTouched && name.isBlank()
                 OutlinedTextField(
@@ -60,10 +66,22 @@ fun ProductEditorDialog(
                     supportingText = if (showNameError) { { Text("Escribe el nombre del producto") } } else null,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(category, { category = it }, label = { Text("Categoría") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                CategorySelector(
+                    available = availableCategories,
+                    selected = categories,
+                    onSelectedChange = { categories = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberField("Cantidad", quantity, { quantity = it }, Modifier.weight(1f), error = quantityError)
-                    NumberField("Mínimo", minStock, { minStock = it }, Modifier.weight(1f), error = minStockError)
+                    NumberField(
+                        "Mínimo",
+                        minStock,
+                        { minStock = it },
+                        Modifier.weight(1f),
+                        error = minStockError,
+                        supportingText = "0 = sin aviso"
+                    )
                 }
                 NumberField("Precio (€)", price, { price = it }, Modifier.fillMaxWidth(), decimal = true, error = priceError)
                 if (errorMessage != null) {
@@ -83,7 +101,7 @@ fun ProductEditorDialog(
                     onSave(
                         (product ?: Product(name = "")).copy(
                             name = name.trim(),
-                            category = category.trim().ifBlank { "General" },
+                            categories = categories,
                             quantity = quantity.trim().toInt(),
                             minStock = minStock.trim().toInt(),
                             price = price.trim().replace(',', '.').toDouble()
@@ -112,7 +130,8 @@ private fun NumberField(
     onChange: (String) -> Unit,
     modifier: Modifier,
     decimal: Boolean = false,
-    error: String? = null
+    error: String? = null,
+    supportingText: String? = null
 ) {
     OutlinedTextField(
         value = value,
@@ -120,7 +139,8 @@ private fun NumberField(
         label = { Text(label) },
         singleLine = true,
         isError = error != null,
-        supportingText = if (error != null) { { Text(error) } } else null,
+        // El error manda; si no hay, se muestra la ayuda (p. ej. "0 = sin aviso").
+        supportingText = (error ?: supportingText)?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = modifier
     )
