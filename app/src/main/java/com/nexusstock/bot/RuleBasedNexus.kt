@@ -2,7 +2,6 @@ package com.nexusstock.bot
 
 import com.nexusstock.data.csv.CsvExporter
 import com.nexusstock.data.csv.CsvImporter
-import com.nexusstock.data.csv.ImportPlan
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.repository.InventoryRepository
 import java.text.Normalizer
@@ -81,15 +80,9 @@ class RuleBasedNexus(
         return HELP
     }
 
-    /** Frases fijas para importar, exportar y ver repetidos. Funcionan sin la IA y sin conexión. */
+    /** Frases fijas para pedir importar o exportar sin la IA. Cambiar una importación pendiente sin IA se hace con los botones. */
     private suspend fun csvReply(text: String): String? {
         val actions = actions ?: return null
-        actions.pendingImport()?.let { plan ->
-            pendingImportReply(text, plan, actions)?.let {
-                actions.keepPendingImport()
-                return it
-            }
-        }
         if (CsvExporter.isExportRequest(text)) {
             val csv = actions.exportCsv() ?: return "No hay productos que exportar todavía."
             return "Aquí tienes el inventario (**${csv.productCount}** ${if (csv.productCount == 1) "producto" else "productos"}) " +
@@ -102,49 +95,6 @@ class RuleBasedNexus(
         return null
     }
 
-    /**
-     * Con una importación pendiente: "cuáles se repiten", "cancela", "sin zumo", "sin 5 tornillos",
-     * "importa todo sin 5 tornillos"… Devuelve null si el mensaje no va sobre la importación.
-     */
-    private suspend fun pendingImportReply(text: String, plan: ImportPlan, actions: AppActions): String? {
-        val lower = text.lowercase()
-        val command = normalize(text)
-        if (REPEATED.containsMatchIn(command)) return plan.repeatedSummary()
-        if (CANCEL_IMPORT.containsMatchIn(command)) {
-            actions.cancelPendingImport()
-            return "Importación cancelada. No he cambiado nada."
-        }
-        val confirm = CONFIRM_IMPORT.containsMatchIn(command) && !NEW_FILE.containsMatchIn(command)
-        var edited = plan
-        val changes = mutableListOf<String>()
-        WITHOUT.find(lower)?.let { match ->
-            match.groupValues[1].split(LIST_SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }.forEach { part ->
-                val units = UNITS.find(part)
-                edited = try {
-                    if (units != null) {
-                        val name = units.groupValues[2]
-                        edited.minus(name, units.groupValues[1].toInt()).also {
-                            changes += "**${it.find(name).name}** se queda en ${it.find(name).quantity} uds."
-                        }
-                    } else {
-                        val removed = edited.find(part).name
-                        edited.exclude(part).also { changes += "quito **$removed**" }
-                    }
-                } catch (e: IllegalArgumentException) {
-                    // Si no pedía importar, el "sin …" no iba sobre la importación ("productos sin stock").
-                    return if (confirm) e.message.orEmpty() else null
-                }
-            }
-        }
-        if (changes.isEmpty() && !confirm) return null
-        actions.updatePendingImport(edited)
-        val changed = if (changes.isEmpty()) "" else "Hecho: ${changes.joinToString("; ")}.\n"
-        if (!confirm) return changed + "Ahora se importarían ${edited.products.size} productos. ¿Lo importo?"
-        if (!edited.hasChanges) return changed + "No queda nada que importar."
-        val saved = actions.confirmPendingImport() ?: return "No hay ninguna importación pendiente."
-        return changed + "Listo, he importado **$saved** ${if (saved == 1) "producto" else "productos"}."
-    }
-
     private fun List<Product>.toLines() =
         joinToString("\n") { "• ${it.name}: ${it.quantity} uds." }
 
@@ -154,14 +104,6 @@ class RuleBasedNexus(
 
     companion object {
         const val IMPORT_PROMPT = "Pulsa **Elegir archivo CSV** cuando quieras. Te enseñaré un resumen antes de guardar nada."
-        /** "¿cuáles se repiten?", "¿qué productos ya existen?"… mientras hay una importación pendiente. */
-        private val REPEATED = Regex("repit|repetid|ya existen|duplicad")
-        private val CANCEL_IMPORT = Regex("^(cancela|cancelar|no (lo )?importes|descarta)")
-        private val CONFIRM_IMPORT = Regex("^(importa(lo|los)?( todo)?|confirma\\w*|si|vale|adelante|dale)\\b")
-        private val NEW_FILE = Regex("\\b(archivo|fichero|csv|excel)\\b")
-        private val WITHOUT = Regex("\\b(?:sin|excepto|menos)\\s+(.+)$")
-        private val LIST_SEPARATOR = Regex(",|\\s+ni\\s+|\\s+y\\s+")
-        private val UNITS = Regex("^(\\d+)\\s+(?:uds?\\.?\\s+|unidades\\s+)?(?:de\\s+)?(.+)$")
         private val ADD = Regex("^(anade|agrega|suma|mete|entrada de)\\s+(\\d+)\\s+(?:unidades?\\s+|uds?\\.?\\s+)?(?:de\\s+)?(.+)$")
         private val REMOVE = Regex("^(quita|retira|resta|saca|vende|salida de)\\s+(\\d+)\\s+(?:unidades?\\s+|uds?\\.?\\s+)?(?:de\\s+)?(.+)$")
         private val DELETE = Regex("^(elimina|borra)\\s+(?:el\\s+producto\\s+)?(.+)$")

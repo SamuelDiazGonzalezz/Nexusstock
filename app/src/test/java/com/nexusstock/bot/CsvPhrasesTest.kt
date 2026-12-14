@@ -53,43 +53,16 @@ class CsvPhrasesTest {
     }
 
     @Test
-    fun `cuales se repiten solo responde si hay una importacion pendiente`() = runBlocking {
-        assertEquals(RuleBasedNexus.HELP, bot.reply("¿cuáles se repiten?"))
+    fun `sin IA la importacion pendiente solo se cambia con los botones`() = runBlocking {
+        val plan = pendingPlan()
+        actions.pending = plan
 
-        actions.pending = pendingPlan()
-        assertTrue(bot.reply("¿cuáles se repiten?").contains("**Agua**: 12 → 24 uds."))
-        assertEquals("la importación sigue pendiente", 1, actions.kept)
-
-        bot.reply("lista")
-        assertEquals("otra operación no la mantiene", 1, actions.kept)
-    }
-
-    @Test
-    fun `importa todo sin 5 tornillos resta antes de guardar`() = runBlocking {
-        actions.pending = pendingPlan()
-
-        val reply = bot.reply("importa todo sin 5 tornillos")
-
-        assertTrue(reply, reply.contains("he importado **3**"))
-        assertEquals(15, actions.imported!!.single { it.name == "Tornillos" }.quantity)
-    }
-
-    @Test
-    fun `sin un producto lo quita y espera confirmacion`() = runBlocking {
-        actions.pending = pendingPlan()
-
-        val reply = bot.reply("sin zumo")
-
-        assertTrue(reply, reply.contains("¿Lo importo?"))
-        assertEquals(2, actions.pending!!.products.size)
-        assertNull(actions.imported)
-    }
-
-    @Test
-    fun `cancela descarta la importacion`() = runBlocking {
-        actions.pending = pendingPlan()
+        bot.reply("importa todo sin 5 tornillos")
         bot.reply("cancela")
-        assertNull(actions.pending)
+
+        assertNull("no importa nada por frases", actions.imported)
+        assertEquals(plan, actions.pending)
+        assertEquals(0, actions.kept)
     }
 
     @Test
