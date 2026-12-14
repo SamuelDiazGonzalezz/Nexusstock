@@ -1,5 +1,7 @@
 package com.nexusstock.bot
 
+import com.nexusstock.data.csv.CsvExporter
+import com.nexusstock.data.csv.CsvImporter
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.repository.InventoryRepository
 import java.text.Normalizer
@@ -7,12 +9,17 @@ import java.text.Normalizer
 /**
  * Motor de respaldo de Nexus: interpreta comandos con reglas locales (funciona sin conexión).
  */
-class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine {
+class RuleBasedNexus(
+    private val repository: InventoryRepository,
+    private val actions: AppActions? = null
+) : NexusEngine {
 
     override suspend fun reply(input: String): String {
         val original = input.trim().trim('¿', '¡', '?', '!', '.', ' ')
         if (original.isEmpty()) return "Escríbeme algo y te ayudo con el inventario."
         val text = normalize(original)
+
+        csvReply(original)?.let { return it }
 
         fun nameFrom(match: MatchResult, group: Int): String {
             // Recuperamos el nombre del texto original para conservar tildes y mayúsculas.
@@ -73,6 +80,24 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
         return HELP
     }
 
+    /** Frases fijas para importar, exportar y ver repetidos. Funcionan sin la IA y sin conexión. */
+    private suspend fun csvReply(text: String): String? {
+        val actions = actions ?: return null
+        if (REPEATED.containsMatchIn(text.lowercase())) {
+            actions.repeatedInPendingImport()?.let { return it }
+        }
+        if (CsvExporter.isExportRequest(text)) {
+            val csv = actions.exportCsv() ?: return "No hay productos que exportar todavía."
+            return "Aquí tienes el inventario (**${csv.productCount}** ${if (csv.productCount == 1) "producto" else "productos"}) " +
+                "en **${csv.fileName}**. Elige si lo guardas como archivo o lo compartes."
+        }
+        if (CsvImporter.isImportRequest(text)) {
+            actions.requestCsvImport()
+            return IMPORT_PROMPT
+        }
+        return null
+    }
+
     private fun List<Product>.toLines() =
         joinToString("\n") { "• ${it.name}: ${it.quantity} uds." }
 
@@ -81,6 +106,9 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
             .replace(Regex("\\p{Mn}+"), "")
 
     companion object {
+        const val IMPORT_PROMPT = "Pulsa **Elegir archivo CSV** cuando quieras. Te enseñaré un resumen antes de guardar nada."
+        /** "¿cuáles se repiten?", "¿qué productos ya existen?"… mientras hay una importación pendiente. */
+        private val REPEATED = Regex("repit|repetid|ya existen|duplicad")
         private val ADD = Regex("^(anade|agrega|suma|mete|entrada de)\\s+(\\d+)\\s+(?:unidades?\\s+|uds?\\.?\\s+)?(?:de\\s+)?(.+)$")
         private val REMOVE = Regex("^(quita|retira|resta|saca|vende|salida de)\\s+(\\d+)\\s+(?:unidades?\\s+|uds?\\.?\\s+)?(?:de\\s+)?(.+)$")
         private val DELETE = Regex("^(elimina|borra)\\s+(?:el\\s+producto\\s+)?(.+)$")

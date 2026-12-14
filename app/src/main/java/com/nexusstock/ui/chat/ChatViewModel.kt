@@ -2,6 +2,9 @@ package com.nexusstock.ui.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nexusstock.bot.AppActions
+import com.nexusstock.bot.AppActionsBridge
+import com.nexusstock.bot.ExportedCsv
 import com.nexusstock.bot.NexusBot
 import com.nexusstock.data.csv.CsvExport
 import com.nexusstock.data.csv.CsvExporter
@@ -36,11 +39,21 @@ data class ChatUiState(
 class ChatViewModel(
     private val bot: NexusBot,
     private val importer: CsvImporter,
-    private val exporter: CsvExporter
-) : ViewModel() {
+    private val exporter: CsvExporter,
+    private val actionsBridge: AppActionsBridge? = null
+) : ViewModel(), AppActions {
 
     private val _uiState = MutableStateFlow(ChatUiState(isAiEnabled = bot.isAiEnabled))
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
+
+    init {
+        // Nexus (reglas o Groq) pide importar/exportar a través de este ViewModel.
+        actionsBridge?.target = this
+    }
+
+    override fun onCleared() {
+        if (actionsBridge?.target === this) actionsBridge.target = null
+    }
 
     fun onInputChange(value: String) = _uiState.update { it.copy(input = value) }
 
@@ -56,25 +69,6 @@ class ChatViewModel(
                 export = null
             )
         }
-        val pending = _uiState.value.pendingImport
-        if (pending != null && REPEATED_QUESTION.containsMatchIn(message.lowercase())) {
-            replyLocally(pending.repeatedSummary())
-            return
-        }
-        if (CsvExporter.isExportRequest(message)) {
-            exportInventory()
-            return
-        }
-        if (CsvImporter.isImportRequest(message)) {
-            _uiState.update {
-                it.copy(
-                    messages = it.messages + ChatMessage(text = IMPORT_PROMPT, sender = Sender.NEXUS),
-                    isTyping = false,
-                    offerCsvPicker = true
-                )
-            }
-            return
-        }
         viewModelScope.launch {
             if (!bot.isAiEnabled) delay(350) // pequeña pausa para que la respuesta se sienta natural
             val answer = runCatching { bot.reply(message) }
@@ -87,29 +81,22 @@ class ChatViewModel(
 
     // ---------- Exportar CSV ----------
 
-    /** Funciona sin la IA: genera el CSV en el móvil y la pantalla deja guardarlo o compartirlo. */
-    private fun exportInventory() = viewModelScope.launch {
-        val export = runCatching { exporter.export() }
-        val answer = export.fold(
-            onSuccess = { csv ->
-                if (csv == null) "No hay productos que exportar todavía."
-                else "Aquí tienes el inventario (**${csv.productCount}** ${if (csv.productCount == 1) "producto" else "productos"}) en **${csv.fileName}**. Elige si lo guardas como archivo o lo compartes."
-            },
-            onFailure = { "No he podido generar el archivo. Inténtalo otra vez." }
-        )
-        _uiState.update {
-            it.copy(
-                messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS),
-                isTyping = false,
-                export = export.getOrNull()
-            )
-        }
+    /** Lo piden las reglas o Groq: genera el CSV y la pantalla deja guardarlo o compartirlo. */
+    override suspend fun exportCsv(): ExportedCsv? {
+        val csv = exporter.export() ?: return null
+        _uiState.update { it.copy(export = csv) }
+        return ExportedCsv(csv.fileName, csv.productCount)
     }
 
     /** El usuario ya ha pulsado Guardar archivo o Compartir. */
     fun onExportHandled() = _uiState.update { it.copy(export = null) }
 
     // ---------- Importar CSV ----------
+
+    /** Lo piden las reglas o Groq: aparece el botón «Elegir archivo CSV». */
+    override fun requestCsvImport() = _uiState.update { it.copy(offerCsvPicker = true) }
+
+    override fun repeatedInPendingImport(): String? = _uiState.value.pendingImport?.repeatedSummary()
 
     /** El usuario ha pulsado el botón para elegir el archivo (o ha pasado a otra cosa). */
     fun onCsvPickerOpened() = _uiState.update { it.copy(offerCsvPicker = false) }
@@ -178,9 +165,6 @@ class ChatViewModel(
     }
 
     private companion object {
-        /** "¿cuáles se repiten?", "¿qué productos ya existen?"… mientras hay una importación pendiente. */
-        val REPEATED_QUESTION = Regex("repit|repetid|ya existen|duplicad")
-        const val IMPORT_PROMPT = "Pulsa **Elegir archivo CSV** cuando quieras. Te enseñaré un resumen antes de guardar nada."
         const val FORMAT_HELP = "La primera fila tiene que llevar los nombres de las columnas, por ejemplo:\n" +
             "nombre;categorias;cantidad;stock_minimo;precio\n" +
             "Agua 1L;Bebidas|Frío;24;6;0,65"

@@ -2,6 +2,7 @@ package com.nexusstock.di
 
 import android.content.Context
 import com.nexusstock.BuildConfig
+import com.nexusstock.bot.AppActionsBridge
 import com.nexusstock.bot.GroqClient
 import com.nexusstock.bot.GroqNexus
 import com.nexusstock.bot.InventoryTools
@@ -22,10 +23,13 @@ class AppContainer(context: Context) {
     val csvImporter = CsvImporter(inventoryRepository)
     val csvExporter = CsvExporter(inventoryRepository)
 
+    /** El ChatViewModel se engancha aquí para que Nexus pueda importar y exportar. */
+    val appActions = AppActionsBridge()
+
     val nexusBot: NexusBot = NexusBot(
         ai = BuildConfig.GROQ_API_KEY.takeIf { it.isNotBlank() }?.let { key ->
             GroqNexus(GroqClient(key), InventoryTools(inventoryRepository), BuildConfig.GROQ_MODEL)
         },
-        local = RuleBasedNexus(inventoryRepository)
+        local = RuleBasedNexus(inventoryRepository, appActions)
     )
 }
