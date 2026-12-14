@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,9 +25,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,16 +37,32 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.Product
 import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.components.NexusCard
+import com.nexusstock.ui.csv.CsvFiles
 import com.nexusstock.ui.theme.NexusWarning
 
 @Composable
 fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val export by viewModel.export.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(export) {
+        export?.let {
+            runCatching { CsvFiles.share(context, it) }
+            viewModel.onExportHandled()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Text("Inventario", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Inventario", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = viewModel::exportCsv,
+                    enabled = state.products.isNotEmpty() || query.isNotBlank()
+                ) { Icon(Icons.Outlined.Share, contentDescription = "Exportar inventario en CSV") }
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = viewModel::onQueryChange,
