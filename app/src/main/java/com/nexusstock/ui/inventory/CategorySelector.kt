@@ -23,7 +23,10 @@ import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,12 +60,20 @@ fun CategorySelector(
     val keyboard = LocalSoftwareKeyboardController.current
 
     // Al cerrar el desplegable también se cierra el teclado y el campo pierde el foco.
-    fun setExpanded(value: Boolean) {
-        expanded = value
-        if (!value) {
+    // Se hace en el fotograma siguiente: si la lista se cierra tocando el propio campo,
+    // ese toque le devuelve el foco y volvería a abrir el teclado.
+    var closeRequests by remember { mutableIntStateOf(0) }
+    LaunchedEffect(closeRequests) {
+        if (closeRequests > 0) {
+            withFrameNanos { }
             keyboard?.hide()
             focusManager.clearFocus()
         }
+    }
+
+    fun setExpanded(value: Boolean) {
+        expanded = value
+        if (!value) closeRequests++
     }
 
     // Las elegidas que aún no están guardadas también aparecen en la lista.
