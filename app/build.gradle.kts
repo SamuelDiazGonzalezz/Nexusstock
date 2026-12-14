@@ -66,5 +66,6 @@ dependencies {
     testImplementation(libs.json)
     // SQLite en la JVM para probar las migraciones de Room sin emulador
     testImplementation(libs.sqlite.jdbc)
+    testImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
