@@ -64,6 +64,7 @@ class CsvImporterTest {
         assertTrue(summary.contains("1 producto nuevo"))
         assertTrue(summary.contains("fila 3"))
         assertTrue(summary.contains("¿Lo importo?"))
+        assertFalse("sin existentes no se menciona", summary.contains("ya existe"))
 
         val empty = importer.plan("nombre;cantidad\nPan;x")
         assertFalse(empty.hasChanges)

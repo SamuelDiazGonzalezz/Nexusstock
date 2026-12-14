@@ -33,8 +33,9 @@ data class ImportPlan(
     /** Resumen en texto para el chat. */
     fun summary(fileName: String): String = buildString {
         append("He leído **$fileName**:\n")
-        append("• ${toCreate.size} ${plural(toCreate.size, "producto nuevo", "productos nuevos")}\n")
-        append("• ${toUpdate.size} ${plural(toUpdate.size, "producto ya existe y se reemplaza", "productos ya existen y se reemplazan")}\n")
+        // Solo se enseñan las líneas que aportan algo: "0 productos ya existen" sobra.
+        if (toCreate.isNotEmpty()) append("• ${toCreate.size} ${plural(toCreate.size, "producto nuevo", "productos nuevos")}\n")
+        if (toUpdate.isNotEmpty()) append("• ${toUpdate.size} ${plural(toUpdate.size, "producto ya existe y se reemplaza", "productos ya existen y se reemplazan")}\n")
         if (errors.isNotEmpty()) {
             append("• ${errors.size} ${plural(errors.size, "fila con errores no se importará", "filas con errores no se importarán")}:\n")
             errors.take(MAX_ERRORS_SHOWN).forEach { append("   fila ${it.line}: ${it.reason}\n") }
