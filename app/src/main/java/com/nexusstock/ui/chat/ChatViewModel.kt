@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nexusstock.bot.NexusBot
 import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Sender
+import com.nexusstock.data.repository.SettingsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,13 +20,46 @@ data class ChatUiState(
     ),
     val input: String = "",
     val isTyping: Boolean = false,
-    val isAiEnabled: Boolean = false
+    val isAiEnabled: Boolean = false,
+    /** Clave guardada con solo los últimos caracteres visibles, o null si no hay ninguna. */
+    val maskedApiKey: String? = null
 )
 
-class ChatViewModel(private val bot: NexusBot) : ViewModel() {
+class ChatViewModel(
+    private val bot: NexusBot,
+    private val settings: SettingsRepository
+) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ChatUiState(isAiEnabled = bot.isAiEnabled))
+    private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
+
+    init {
+        // Sin clave, Nexus avisa al entrar de dónde se configura la IA.
+        if (settings.groqApiKey.value.isBlank()) {
+            addNexusMessage("Ahora estoy en **modo básico**. Para que entienda peticiones libres con IA, añade tu clave de Groq en **ajustes** (⚙ arriba a la derecha).")
+        }
+        // El estado de la IA sigue a la clave guardada en los ajustes.
+        viewModelScope.launch {
+            settings.groqApiKey.collect { key ->
+                _uiState.update { it.copy(isAiEnabled = key.isNotBlank(), maskedApiKey = key.masked()) }
+            }
+        }
+    }
+
+    fun saveApiKey(key: String) {
+        if (key.isBlank()) return
+        settings.setGroqApiKey(key)
+        addNexusMessage("Clave de Groq guardada. A partir de ahora respondo con **IA**.")
+    }
+
+    fun clearApiKey() {
+        settings.clearGroqApiKey()
+        addNexusMessage("Clave de Groq borrada. Sigo en **modo básico** con las reglas locales.")
+    }
+
+    private fun addNexusMessage(text: String) = _uiState.update {
+        it.copy(messages = it.messages + ChatMessage(text = text, sender = Sender.NEXUS))
+    }
 
     fun onInputChange(value: String) = _uiState.update { it.copy(input = value) }
 
@@ -53,3 +87,6 @@ class ChatViewModel(private val bot: NexusBot) : ViewModel() {
         const val UNEXPECTED_ERROR = "No he podido completar la petición por un problema inesperado. Inténtalo de nuevo."
     }
 }
+
+/** "gsk_abc…wxyz" → "••••wxyz": sirve para reconocer la clave sin mostrarla. */
+private fun String.masked(): String? = takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) }

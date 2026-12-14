@@ -33,7 +33,6 @@ jobs:
       - name: Dar permiso a gradlew
         run: chmod +x gradlew
 
-      # Sin local.properties la API key queda vacía y la app usa las reglas locales.
       - name: Compilar la app (debug)
         run: ./gradlew assembleDebug
 

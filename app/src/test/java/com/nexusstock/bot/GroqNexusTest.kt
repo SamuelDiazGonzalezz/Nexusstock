@@ -70,10 +70,13 @@ class GroqNexusTest {
         assertEquals(2, repo.getAll().size)
     }
 
+    /** Nexus con una clave guardada que siempre usa el motor de IA indicado. */
+    private fun botWith(ai: GroqNexus) = NexusBot(apiKey = { "gsk_test" }, createAi = { ai }, local = RuleBasedNexus(repo))
+
     @Test
     fun `sin conexion usa las reglas locales`() = runBlocking {
         val failing = GroqNexus(ScriptedApi({ throw IOException("sin red") }), tools, "m")
-        val reply = NexusBot(failing, RuleBasedNexus(repo)).reply("añade 4 tuercas")
+        val reply = botWith(failing).reply("añade 4 tuercas")
 
         assertEquals(4, repo.findByName("tuercas")?.quantity)
         assertTrue(reply.contains("Modo sin conexión"))
@@ -85,7 +88,7 @@ class GroqNexusTest {
             { toolCall("call_1", "ajustar_stock", """{"nombre":"Tuercas","cantidad":4}""") },
             { throw IOException("sin red") }
         )
-        NexusBot(GroqNexus(api, tools, "m"), RuleBasedNexus(repo)).reply("añade 4 tuercas")
+        botWith(GroqNexus(api, tools, "m")).reply("añade 4 tuercas")
 
         assertEquals(4, repo.findByName("Tuercas")?.quantity)
     }

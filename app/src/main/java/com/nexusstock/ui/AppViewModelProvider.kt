@@ -15,7 +15,7 @@ object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer { DashboardViewModel(app().container.inventoryRepository) }
         initializer { InventoryViewModel(app().container.inventoryRepository, createSavedStateHandle()) }
-        initializer { ChatViewModel(app().container.nexusBot) }
+        initializer { ChatViewModel(app().container.nexusBot, app().container.settingsRepository) }
     }
 }
 
