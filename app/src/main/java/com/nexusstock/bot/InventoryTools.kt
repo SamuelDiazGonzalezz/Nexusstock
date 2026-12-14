@@ -188,7 +188,7 @@ class InventoryTools(
 
     private fun noPendingImport() = error("No hay ninguna importación pendiente. Primero hay que elegir un archivo CSV.")
 
-    private fun requireActions() = actions ?: throw IllegalStateException("Esta acción no está disponible aquí.")
+    private fun requireActions() = actions ?: throw ToolNoticeException("Esta acción no está disponible aquí.")
 
     private suspend fun saveProduct(args: JSONObject): JSONObject {
         val name = args.getString("nombre").trim()
@@ -223,10 +223,10 @@ class InventoryTools(
         repository.getAll().firstOrNull { it.name.equals(query, ignoreCase = true) }?.let { return it }
         val matches = repository.search(query)
         if (matches.size > 1) {
-            throw AmbiguousNameException("Hay varios productos que coinciden con \"$query\": ${matches.joinToString { it.name }}. Hay que preguntar cuál.")
+            throw ToolNoticeException("Hay varios productos que coinciden con \"$query\": ${matches.joinToString { it.name }}. Hay que preguntar cuál.")
         }
         matches.singleOrNull()?.let {
-            throw IllegalStateException("No hay ningún producto llamado \"$query\"; el más parecido es \"${it.name}\". Hay que preguntar si se refiere a ese.")
+            throw ToolNoticeException("No hay ningún producto llamado \"$query\"; el más parecido es \"${it.name}\". Hay que preguntar si se refiere a ese.")
         }
         return null
     }
@@ -262,14 +262,15 @@ class InventoryTools(
     private fun Throwable.toToolMessage(tool: String): String {
         Log.w(TAG, "Fallo al ejecutar $tool", this)
         return when (this) {
-            is AmbiguousNameException -> message.orEmpty()
+            is ToolNoticeException -> message.orEmpty()
             is SQLiteConstraintException -> "Ya existe otro producto con ese nombre. Hay que elegir un nombre distinto."
             is JSONException -> "Faltan datos para hacer la operación (por ejemplo, el nombre o la cantidad)."
             else -> "No se ha podido completar la operación por un problema inesperado."
         }
     }
 
-    private class AmbiguousNameException(message: String) : IllegalStateException(message)
+    /** Aviso ya redactado para el usuario (nombre ambiguo, producto parecido…): llega al modelo tal cual. */
+    private class ToolNoticeException(message: String) : IllegalStateException(message)
 
     private fun prop(type: String, description: String) = JSONObject().put("type", type).put("description", description)
 
