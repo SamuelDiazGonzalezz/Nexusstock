@@ -3,8 +3,12 @@ package com.nexusstock.ui.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexusstock.bot.NexusBot
+import com.nexusstock.data.csv.CsvFormatException
+import com.nexusstock.data.csv.CsvImporter
+import com.nexusstock.data.csv.ImportPlan
 import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Sender
+import com.nexusstock.ui.csv.CsvFile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,10 +22,15 @@ data class ChatUiState(
     ),
     val input: String = "",
     val isTyping: Boolean = false,
-    val isAiEnabled: Boolean = false
+    val isAiEnabled: Boolean = false,
+    /** Importación leída y pendiente de que el usuario pulse Importar o Cancelar. */
+    val pendingImport: ImportPlan? = null
 )
 
-class ChatViewModel(private val bot: NexusBot) : ViewModel() {
+class ChatViewModel(
+    private val bot: NexusBot,
+    private val importer: CsvImporter
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState(isAiEnabled = bot.isAiEnabled))
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -42,5 +51,65 @@ class ChatViewModel(private val bot: NexusBot) : ViewModel() {
                 it.copy(messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS), isTyping = false)
             }
         }
+    }
+
+    // ---------- Importar CSV ----------
+
+    /** El usuario ha elegido un archivo con el botón 📎. Se lee y se enseña el resumen, sin guardar. */
+    fun onCsvSelected(file: Result<CsvFile>) {
+        val name = file.getOrNull()?.name ?: "archivo"
+        _uiState.update {
+            it.copy(
+                messages = it.messages + ChatMessage(text = "📎 $name", sender = Sender.USER),
+                isTyping = true,
+                pendingImport = null
+            )
+        }
+        viewModelScope.launch {
+            val plan = file.mapCatching { importer.plan(it.text) }
+            val answer = plan.fold(
+                onSuccess = { it.summary(name) },
+                onFailure = { error ->
+                    when (error) {
+                        is CsvFormatException -> "No puedo importar **$name**: ${error.message}\n\n$FORMAT_HELP"
+                        else -> "No he podido leer el archivo. ${error.message.orEmpty()}".trim()
+                    }
+                }
+            )
+            _uiState.update {
+                it.copy(
+                    messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS),
+                    isTyping = false,
+                    pendingImport = plan.getOrNull()?.takeIf { p -> p.hasChanges }
+                )
+            }
+        }
+    }
+
+    fun confirmImport() {
+        val plan = _uiState.value.pendingImport ?: return
+        _uiState.update { it.copy(pendingImport = null, isTyping = true) }
+        viewModelScope.launch {
+            val answer = runCatching { importer.apply(plan) }.fold(
+                onSuccess = { "Listo, he importado **$it** ${if (it == 1) "producto" else "productos"}." },
+                onFailure = { "No se ha importado nada porque ha fallado el guardado. Inténtalo otra vez." }
+            )
+            _uiState.update {
+                it.copy(messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS), isTyping = false)
+            }
+        }
+    }
+
+    fun cancelImport() = _uiState.update {
+        it.copy(
+            pendingImport = null,
+            messages = it.messages + ChatMessage(text = "Importación cancelada. No he cambiado nada.", sender = Sender.NEXUS)
+        )
+    }
+
+    private companion object {
+        const val FORMAT_HELP = "La primera fila tiene que llevar los nombres de las columnas, por ejemplo:\n" +
+            "nombre;categorias;cantidad;stock_minimo;precio\n" +
+            "Agua 1L;Bebidas|Frío;24;6;0,65"
     }
 }

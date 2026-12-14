@@ -74,6 +74,12 @@ abstract class ProductDao {
         return productId
     }
 
+    /** Guarda varios productos con sus categorías en una sola transacción (importar CSV). */
+    @Transaction
+    open suspend fun saveAllWithCategories(products: List<Pair<ProductEntity, List<String>>>) {
+        products.forEach { (product, categories) -> saveWithCategories(product, categories) }
+    }
+
     /** Crea una categoría si no existe todavía (sin asignarla a ningún producto). */
     @Transaction
     open suspend fun addCategory(name: String) {

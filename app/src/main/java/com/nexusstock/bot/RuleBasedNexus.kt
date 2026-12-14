@@ -98,6 +98,7 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
             • "lista" o "stock bajo"
             • "busca torn"
             • "elimina tornillos"
+            • 📎 para importar productos desde un CSV
         """.trimIndent()
     }
 }

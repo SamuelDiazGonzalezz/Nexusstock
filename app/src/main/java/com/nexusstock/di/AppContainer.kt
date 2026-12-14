@@ -7,6 +7,7 @@ import com.nexusstock.bot.GroqNexus
 import com.nexusstock.bot.InventoryTools
 import com.nexusstock.bot.NexusBot
 import com.nexusstock.bot.RuleBasedNexus
+import com.nexusstock.data.csv.CsvImporter
 import com.nexusstock.data.local.NexusDatabase
 import com.nexusstock.data.repository.InventoryRepository
 import com.nexusstock.data.repository.InventoryRepositoryImpl
@@ -16,6 +17,8 @@ class AppContainer(context: Context) {
     private val database = NexusDatabase.create(context)
 
     val inventoryRepository: InventoryRepository = InventoryRepositoryImpl(database.productDao())
+
+    val csvImporter = CsvImporter(inventoryRepository)
 
     val nexusBot: NexusBot = NexusBot(
         ai = BuildConfig.GROQ_API_KEY.takeIf { it.isNotBlank() }?.let { key ->
