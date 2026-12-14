@@ -22,7 +22,7 @@ class ErrorMessagesTest {
 
     @Test
     fun `clave no valida se explica sin el codigo HTTP`() = runBlocking {
-        val reply = NexusBot(failingWith(GroqHttpException(401)), RuleBasedNexus(repo)).reply("lista")
+        val reply = NexusBot(apiKey = { "clave" }, createAi = { failingWith(GroqHttpException(401)) }, local = RuleBasedNexus(repo)).reply("lista")
 
         assertTrue(reply.contains("clave de la IA no es válida"))
         assertFalse(reply.contains("401"))

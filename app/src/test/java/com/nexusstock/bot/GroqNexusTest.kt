@@ -86,7 +86,7 @@ class GroqNexusTest {
     @Test
     fun `sin internet lo explica en vez de dar el error tecnico`() = runBlocking {
         val offline = GroqNexus(ScriptedApi({ throw UnknownHostException("Unable to resolve host \"api.groq.com\"") }), tools, "m")
-        val reply = NexusBot(offline, RuleBasedNexus(repo)).reply("lista")
+        val reply = NexusBot(apiKey = { "clave" }, createAi = { offline }, local = RuleBasedNexus(repo)).reply("lista")
 
         assertTrue(reply.contains("no hay conexión a internet"))
         assertFalse(reply.contains("api.groq.com"))

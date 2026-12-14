@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexusstock.bot.NexusBot
 import com.nexusstock.data.model.ChatMessage
+import com.nexusstock.data.model.Product
 import com.nexusstock.data.model.Sender
 import com.nexusstock.data.repository.SettingsRepository
 import com.nexusstock.voice.SpeechError
@@ -61,7 +62,9 @@ data class ChatUiState(
     val isVoiceAvailable: Boolean = false,
     val voice: VoiceUiState = VoiceUiState(),
     /** Aviso para el usuario sobre la voz (permiso, red, silencio…). */
-    val voiceNotice: String? = null
+    val voiceNotice: String? = null,
+    /** Producto con el que se ha abierto el chat desde el inventario, si lo hay. */
+    val focusedProduct: Product? = null
 )
 
 class ChatViewModel(
@@ -106,6 +109,21 @@ class ChatViewModel(
     }
 
     fun onInputChange(value: String) = _uiState.update { it.copy(input = value) }
+
+    /** Pone el chat en contexto de [product] para poder modificarlo rápidamente. */
+    fun focusProduct(product: Product) {
+        val summary = "Has abierto **${product.name}**: ${product.quantity} uds. (mínimo ${product.minStock}). " +
+            "¿Qué quieres cambiar?"
+        _uiState.update {
+            it.copy(
+                messages = it.messages + ChatMessage(text = summary, sender = Sender.NEXUS),
+                focusedProduct = product,
+                input = ""
+            )
+        }
+    }
+
+    fun clearFocusedProduct() = _uiState.update { it.copy(focusedProduct = null) }
 
     fun send(text: String = _uiState.value.input) {
         submit(text)

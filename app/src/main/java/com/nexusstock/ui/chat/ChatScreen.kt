@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,14 +70,28 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.ChatMessage
+import com.nexusstock.data.model.Product
 import com.nexusstock.data.model.Sender
 import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.theme.NexusBlueBubble
 
 private val suggestions = listOf("ayuda", "lista", "stock bajo", "añade 10 tornillos", "cuántos tornillos hay")
 
+/** Atajos para modificar el producto abierto: los de cambio de stock solo rellenan el texto para ajustar la cantidad. */
+private data class ProductAction(val label: String, val sendNow: Boolean)
+
+private fun productActions(name: String) = listOf(
+    ProductAction("añade 1 $name", sendNow = false),
+    ProductAction("quita 1 $name", sendNow = false),
+    ProductAction("cuántos $name hay", sendNow = true)
+)
+
 @Composable
-fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
+fun ChatScreen(
+    product: Product? = null,
+    onProductConsumed: () -> Unit = {},
+    viewModel: ChatViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -110,6 +125,13 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
     // No se deja el micrófono abierto ni a Nexus hablando al salir de la pantalla o de la app.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.stopVoice() }
     DisposableEffect(Unit) { onDispose { viewModel.stopVoice() } }
+
+    LaunchedEffect(product) {
+        if (product != null) {
+            viewModel.focusProduct(product)
+            onProductConsumed()
+        }
+    }
 
     LaunchedEffect(state.messages.size, state.isTyping) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
@@ -166,15 +188,37 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(suggestions) { suggestion ->
-                    AssistChip(
-                        onClick = {
-                            viewModel.stopVoice()
-                            viewModel.send(suggestion)
-                        },
-                        label = { Text(suggestion) },
-                        colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface)
-                    )
+                val focused = state.focusedProduct
+                if (focused != null) {
+                    item {
+                        FilterChip(
+                            selected = true,
+                            onClick = viewModel::clearFocusedProduct,
+                            label = { Text(focused.name) },
+                            trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Quitar producto", Modifier.size(18.dp)) }
+                        )
+                    }
+                    items(productActions(focused.name)) { action ->
+                        AssistChip(
+                            onClick = {
+                                viewModel.stopVoice()
+                                if (action.sendNow) viewModel.send(action.label) else viewModel.onInputChange(action.label)
+                            },
+                            label = { Text(action.label) },
+                            colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface)
+                        )
+                    }
+                } else {
+                    items(suggestions) { suggestion ->
+                        AssistChip(
+                            onClick = {
+                                viewModel.stopVoice()
+                                viewModel.send(suggestion)
+                            },
+                            label = { Text(suggestion) },
+                            colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface)
+                        )
+                    }
                 }
             }
 

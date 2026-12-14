@@ -63,7 +63,7 @@ class ChatViewModelTest {
     private val synthesizer = FakeSynthesizer()
     private val bot = NexusBot(apiKey = { "" }, createAi = { error("sin IA en el test") }, local = RuleBasedNexus(FakeRepository()))
 
-    private fun viewModel(rec: FakeRecognizer = recognizer) = ChatViewModel(bot, FakeSettingsRepository(), rec, synthesizer)
+    private fun viewModel(rec: FakeRecognizer = recognizer) = ChatViewModel(bot, FakeSettingsRepository(initialKey = "gsk_test"), rec, synthesizer)
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
