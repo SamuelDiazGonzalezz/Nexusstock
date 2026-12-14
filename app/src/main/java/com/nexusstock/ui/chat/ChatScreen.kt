@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -147,6 +148,11 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
         }
 
         state.pendingImport?.let { plan ->
+            if (plan.toUpdate.isNotEmpty()) {
+                TextButton(onClick = viewModel::showRepeated, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text("Ver cuáles se repiten (${plan.toUpdate.size})")
+                }
+            }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)

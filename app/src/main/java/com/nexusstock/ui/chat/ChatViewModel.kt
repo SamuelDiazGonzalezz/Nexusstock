@@ -56,6 +56,11 @@ class ChatViewModel(
                 export = null
             )
         }
+        val pending = _uiState.value.pendingImport
+        if (pending != null && REPEATED_QUESTION.containsMatchIn(message.lowercase())) {
+            replyLocally(pending.repeatedSummary())
+            return
+        }
         if (CsvExporter.isExportRequest(message)) {
             exportInventory()
             return
@@ -155,6 +160,16 @@ class ChatViewModel(
         }
     }
 
+    /** Botón «Ver repetidos»: enseña qué productos del CSV ya están en el inventario. */
+    fun showRepeated() {
+        val plan = _uiState.value.pendingImport ?: return
+        replyLocally(plan.repeatedSummary())
+    }
+
+    private fun replyLocally(text: String) = _uiState.update {
+        it.copy(messages = it.messages + ChatMessage(text = text, sender = Sender.NEXUS), isTyping = false)
+    }
+
     fun cancelImport() = _uiState.update {
         it.copy(
             pendingImport = null,
@@ -163,6 +178,8 @@ class ChatViewModel(
     }
 
     private companion object {
+        /** "¿cuáles se repiten?", "¿qué productos ya existen?"… mientras hay una importación pendiente. */
+        val REPEATED_QUESTION = Regex("repit|repetid|ya existen|duplicad")
         const val IMPORT_PROMPT = "Pulsa **Elegir archivo CSV** cuando quieras. Te enseñaré un resumen antes de guardar nada."
         const val FORMAT_HELP = "La primera fila tiene que llevar los nombres de las columnas, por ejemplo:\n" +
             "nombre;categorias;cantidad;stock_minimo;precio\n" +

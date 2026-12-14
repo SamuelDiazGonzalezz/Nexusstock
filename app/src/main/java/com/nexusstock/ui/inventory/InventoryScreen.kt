@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FileDownload
@@ -22,7 +24,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,10 +31,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,8 +49,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.Product
 import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.components.NexusCard
-import com.nexusstock.ui.csv.rememberCsvExportActions
 import com.nexusstock.ui.csv.CsvFiles
+import com.nexusstock.ui.csv.rememberCsvExportActions
 import com.nexusstock.ui.theme.NexusWarning
 import kotlinx.coroutines.launch
 
@@ -146,17 +151,29 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
 @Composable
 private fun ImportDialog(csvImport: InventoryImport, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val ready = csvImport as? InventoryImport.Ready
+    var showRepeated by remember(csvImport) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         title = { Text(if (ready != null) "Importar CSV" else "No se puede importar") },
         text = {
-            Text(
-                when (csvImport) {
-                    is InventoryImport.Ready -> csvImport.plan.summary(csvImport.fileName).replace("**", "")
-                    is InventoryImport.Failed -> csvImport.message
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    when (csvImport) {
+                        is InventoryImport.Ready -> csvImport.plan.summary(csvImport.fileName).replace("**", "")
+                        is InventoryImport.Failed -> csvImport.message
+                    }
+                )
+                if (ready != null && ready.plan.toUpdate.isNotEmpty()) {
+                    if (showRepeated) {
+                        Text(ready.plan.repeatedSummary().replace("**", ""), Modifier.padding(top = 12.dp))
+                    } else {
+                        TextButton(onClick = { showRepeated = true }) {
+                            Text("Ver cuáles se repiten (${ready.plan.toUpdate.size})")
+                        }
+                    }
                 }
-            )
+            }
         },
         confirmButton = {
             if (ready != null && ready.plan.hasChanges) {
