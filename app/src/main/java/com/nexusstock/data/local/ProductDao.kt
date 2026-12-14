@@ -78,6 +78,13 @@ abstract class ProductDao {
         return productId
     }
 
+    /** Vuelve a insertar un producto borrado con su mismo id y sus categorías (acción «Deshacer»). */
+    @Transaction
+    open suspend fun restoreWithCategories(product: ProductEntity, categories: List<String>) {
+        insert(product)
+        saveWithCategories(product, categories)
+    }
+
     /** Guarda varios productos con sus categorías en una sola transacción (importar CSV). */
     @Transaction
     open suspend fun saveAllWithCategories(products: List<Pair<ProductEntity, List<String>>>) {
