@@ -28,9 +28,19 @@ class RuleBasedNexus(
             return source.substring(range).trim().trimEnd('?', '.', '!')
         }
 
+        // Las órdenes que modifican el inventario solo actúan con el nombre exacto (issue #3).
+        val matcher = ProductMatcher(repository)
+
         ADD.find(text)?.let { m ->
             val qty = m.groupValues[2].toInt()
-            val product = repository.adjustStock(nameFrom(m, 3), qty)
+            val name = nameFrom(m, 3)
+            val target = when (val match = matcher.match(name)) {
+                is NameMatch.Exact -> match.product.name
+                is NameMatch.Ambiguous -> return match.question() +
+                    "\nSi es un producto nuevo, créalo desde Inventario."
+                NameMatch.NotFound -> name
+            }
+            val product = repository.adjustStock(target, qty)
                 ?: return "No he podido añadir el producto."
             return "Hecho. He añadido $qty uds. a **${product.name}**. Stock actual: ${product.quantity}."
         }
@@ -38,7 +48,12 @@ class RuleBasedNexus(
         REMOVE.find(text)?.let { m ->
             val qty = m.groupValues[2].toInt()
             val name = nameFrom(m, 3)
-            val product = repository.adjustStock(name, -qty)
+            val target = when (val match = matcher.match(name)) {
+                is NameMatch.Exact -> match.product
+                is NameMatch.Ambiguous -> return match.question()
+                NameMatch.NotFound -> return "No encuentro \"$name\" en el inventario."
+            }
+            val product = repository.adjustStock(target.name, -qty)
                 ?: return "No encuentro \"$name\" en el inventario."
             val warning = if (product.isLowStock) "\n⚠ Está por debajo del stock mínimo (${product.minStock})." else ""
             return "He retirado $qty uds. de **${product.name}**. Quedan ${product.quantity}.$warning"
@@ -46,7 +61,11 @@ class RuleBasedNexus(
 
         DELETE.find(text)?.let { m ->
             val name = nameFrom(m, 2)
-            val product = repository.findByName(name) ?: return "No encuentro \"$name\" en el inventario."
+            val product = when (val match = matcher.match(name)) {
+                is NameMatch.Exact -> match.product
+                is NameMatch.Ambiguous -> return match.question()
+                NameMatch.NotFound -> return "No encuentro \"$name\" en el inventario."
+            }
             repository.delete(product)
             return "He eliminado **${product.name}** del inventario."
         }
