@@ -88,6 +88,9 @@ class GroqNexus(
         - Para importar un CSV, exportar el inventario o saber qué productos de un CSV ya existen usa las herramientas
           importar_csv, exportar_csv y ver_repetidos. Tú no lees el archivo: la app lo abre y enseña el resumen.
           Nunca digas que no está disponible.
+        - Con un CSV pendiente puedes verlo (ver_importacion), cambiarlo (modificar_importacion), importarlo
+          (confirmar_importacion) o descartarlo (cancelar_importacion). Si piden importar con cambios, primero
+          modifícalo y luego confírmalo. Si no está claro qué quieren cambiar, pregunta antes.
     """.trimIndent()
 
     private companion object {

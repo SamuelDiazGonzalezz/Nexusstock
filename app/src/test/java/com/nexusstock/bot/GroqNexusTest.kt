@@ -128,4 +128,18 @@ class GroqNexusTest {
         val result = JSONObject(InventoryTools(repo, FakeAppActions()).execute("ver_repetidos", "{}"))
         assertFalse(result.getBoolean("ok"))
     }
+
+    @Test
+    fun `la IA cambia la importacion pendiente y la confirma`() = runBlocking {
+        repo.save(Product(name = "Agua", quantity = 12))
+        val actions = FakeAppActions(pending = com.nexusstock.data.csv.CsvImporter(repo).plan("nombre;cantidad\nAgua;24\nTornillos;20"))
+        val api = ScriptedApi(
+            { toolCall("call_1", "modificar_importacion", """{"cantidades":[{"nombre":"tornillos","cantidad":15}]}""") },
+            { toolCall("call_2", "confirmar_importacion", "{}") },
+            { answer("Importado con 15 tornillos.") }
+        )
+        GroqNexus(api, InventoryTools(repo, actions), "openai/gpt-oss-120b").reply("importa todo sin 5 tornillos")
+
+        assertEquals(15, actions.imported!!.single { it.name == "Tornillos" }.quantity)
+    }
 }
