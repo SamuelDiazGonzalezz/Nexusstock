@@ -65,6 +65,51 @@ data class ImportPlan(
         }
     }
 
+    /** Todos los productos que se van a importar, para poder hablar de ellos antes de confirmar. */
+    fun details(): String = buildString {
+        append("Se van a importar ${products.size} ${plural(products.size, "producto", "productos")}:")
+        toCreate.forEach { append("\n• **${it.name}**: ${it.quantity} uds. (nuevo)") }
+        toUpdate.forEach { product ->
+            val before = previous[product.id]
+            append("\n• **${product.name}**: ${product.quantity} uds.")
+            append(if (before != null && before.quantity != product.quantity) " (ahora ${before.quantity})" else " (ya existe)")
+        }
+    }
+
+    /** Quita un producto de la importación: no se crea ni se toca. */
+    fun exclude(name: String): ImportPlan {
+        val product = find(name)
+        return copy(toCreate = toCreate - product, toUpdate = toUpdate - product)
+    }
+
+    /** Cambia la cantidad con la que se importará un producto. */
+    fun withQuantity(name: String, quantity: Int): ImportPlan {
+        val product = find(name)
+        val updated = product.copy(quantity = quantity.coerceAtLeast(0))
+        return copy(
+            toCreate = toCreate.map { if (it === product) updated else it },
+            toUpdate = toUpdate.map { if (it === product) updated else it }
+        )
+    }
+
+    /** "Importa todo sin 5 tornillos": resta unidades a lo que trae el archivo. */
+    fun minus(name: String, units: Int): ImportPlan = withQuantity(name, find(name).quantity - units)
+
+    /**
+     * Busca un producto del plan por nombre exacto o, si no, por coincidencia parcial única.
+     * Lanza [IllegalArgumentException] con un mensaje claro si no está o si es ambiguo.
+     */
+    fun find(name: String): Product {
+        val query = name.trim().lowercase()
+        products.firstOrNull { it.name.lowercase() == query }?.let { return it }
+        val matches = products.filter { it.name.lowercase().contains(query) || query.contains(it.name.lowercase()) }
+        return when (matches.size) {
+            1 -> matches.single()
+            0 -> throw IllegalArgumentException("\"${name.trim()}\" no está en el archivo que se va a importar.")
+            else -> throw IllegalArgumentException("\"${name.trim()}\" es ambiguo: ${matches.joinToString { it.name }}.")
+        }
+    }
+
     private fun plural(n: Int, one: String, many: String) = if (n == 1) one else many
 
     private companion object { const val MAX_ERRORS_SHOWN = 5 }

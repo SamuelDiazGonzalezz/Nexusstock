@@ -93,4 +93,27 @@ class CsvImporterTest {
         val onlyNew = importer.plan("nombre;cantidad\nZumo;3").repeatedSummary()
         assertTrue(onlyNew.contains("todos son nuevos"))
     }
+
+    @Test
+    fun `se puede quitar un producto o cambiar su cantidad antes de importar`() = runBlocking {
+        repo.save(Product(name = "Agua", quantity = 12))
+        val plan = importer.plan("nombre;cantidad\nAgua;24\nTornillos;20\nZumo;3")
+
+        val edited = plan.exclude("zumo").minus("tornillos", 5).withQuantity("Agua", 30)
+
+        assertEquals(listOf("Tornillos"), edited.toCreate.map { it.name })
+        assertEquals(15, edited.find("Tornillos").quantity)
+        assertEquals(30, edited.find("agua").quantity)
+        assertEquals(2, edited.products.size)
+        assertTrue(edited.details(), edited.details().contains("**Agua**: 30 uds. (ahora 12)"))
+    }
+
+    @Test
+    fun `nombres que no estan o son ambiguos dan un error claro`() = runBlocking {
+        val plan = importer.plan("nombre;cantidad\nTornillos 3mm;5\nTornillos 5mm;5")
+        val ambiguous = runCatching { plan.find("tornillos") }.exceptionOrNull()
+        assertTrue(ambiguous?.message.orEmpty().contains("ambiguo"))
+        val missing = runCatching { plan.exclude("clavos") }.exceptionOrNull()
+        assertTrue(missing?.message.orEmpty().contains("no está"))
+    }
 }
