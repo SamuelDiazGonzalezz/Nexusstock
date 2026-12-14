@@ -124,9 +124,15 @@ class InventoryTools(
                         .put("productos", it.productCount)
                         .put("accion", "La app muestra los botones «Guardar archivo» y «Compartir».")
                 } ?: error("El inventario está vacío, no hay nada que exportar.")
-                "ver_repetidos" -> requireActions().pendingImport()?.let { ok("repetidos", it.repeatedSummary()) }
+                "ver_repetidos" -> requireActions().pendingImport()?.let {
+                    actions?.keepPendingImport()
+                    ok("repetidos", it.repeatedSummary())
+                }
                     ?: noPendingImport()
-                "ver_importacion" -> requireActions().pendingImport()?.let { ok("importacion", it.details()) }
+                "ver_importacion" -> requireActions().pendingImport()?.let {
+                    actions?.keepPendingImport()
+                    ok("importacion", it.details())
+                }
                     ?: noPendingImport()
                 "modificar_importacion" -> editImport(args)
                 "confirmar_importacion" -> requireActions().confirmPendingImport()?.let { ok("importados", it) }

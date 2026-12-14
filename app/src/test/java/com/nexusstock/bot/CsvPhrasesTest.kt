@@ -19,7 +19,9 @@ internal class FakeAppActions(
     var imported: List<Product>? = null
     override fun requestCsvImport() { importRequests++ }
     override suspend fun exportCsv(): ExportedCsv? { exportRequests++; return exported }
+    var kept = 0
     override fun pendingImport(): ImportPlan? = pending
+    override fun keepPendingImport() { kept++ }
     override fun updatePendingImport(plan: ImportPlan) { pending = plan }
     override suspend fun confirmPendingImport(): Int? {
         val plan = pending ?: return null
@@ -56,6 +58,10 @@ class CsvPhrasesTest {
 
         actions.pending = pendingPlan()
         assertTrue(bot.reply("¿cuáles se repiten?").contains("**Agua**: 12 → 24 uds."))
+        assertEquals("la importación sigue pendiente", 1, actions.kept)
+
+        bot.reply("lista")
+        assertEquals("otra operación no la mantiene", 1, actions.kept)
     }
 
     @Test

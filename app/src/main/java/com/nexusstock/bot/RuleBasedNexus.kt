@@ -84,7 +84,12 @@ class RuleBasedNexus(
     /** Frases fijas para importar, exportar y ver repetidos. Funcionan sin la IA y sin conexión. */
     private suspend fun csvReply(text: String): String? {
         val actions = actions ?: return null
-        actions.pendingImport()?.let { plan -> pendingImportReply(text, plan, actions)?.let { return it } }
+        actions.pendingImport()?.let { plan ->
+            pendingImportReply(text, plan, actions)?.let {
+                actions.keepPendingImport()
+                return it
+            }
+        }
         if (CsvExporter.isExportRequest(text)) {
             val csv = actions.exportCsv() ?: return "No hay productos que exportar todavía."
             return "Aquí tienes el inventario (**${csv.productCount}** ${if (csv.productCount == 1) "producto" else "productos"}) " +

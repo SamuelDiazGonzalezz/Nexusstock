@@ -108,10 +108,9 @@ class ChatViewModel(
     /** Lo piden las reglas o Groq: aparece el botón «Elegir archivo CSV». */
     override fun requestCsvImport() = _uiState.update { it.copy(offerCsvPicker = true, pendingImport = null, export = null) }
 
-    override fun pendingImport(): ImportPlan? {
-        importTouched = true
-        return _uiState.value.pendingImport
-    }
+    override fun pendingImport(): ImportPlan? = _uiState.value.pendingImport
+
+    override fun keepPendingImport() { importTouched = true }
 
     override fun updatePendingImport(plan: ImportPlan) {
         importTouched = true

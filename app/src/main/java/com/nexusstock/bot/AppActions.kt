@@ -14,8 +14,11 @@ interface AppActions {
     /** Genera el CSV y la pantalla ofrece guardarlo o compartirlo. Devuelve el nombre y nº de productos, o null si está vacío. */
     suspend fun exportCsv(): ExportedCsv?
 
-    /** CSV leído y pendiente de confirmar, o null si no hay ninguna importación pendiente. */
+    /** CSV leído y pendiente de confirmar, o null si no hay ninguna importación pendiente. Solo mira, no cambia nada. */
     fun pendingImport(): ImportPlan?
+
+    /** Nexus ha respondido sobre la importación pendiente: sus botones siguen en pantalla tras esta respuesta. */
+    fun keepPendingImport()
 
     /** Sustituye la importación pendiente (p. ej. tras quitar un producto o cambiar una cantidad). */
     fun updatePendingImport(plan: ImportPlan)
@@ -39,6 +42,7 @@ class AppActionsBridge : AppActions {
     override fun requestCsvImport() { target?.requestCsvImport() }
     override suspend fun exportCsv(): ExportedCsv? = target?.exportCsv()
     override fun pendingImport(): ImportPlan? = target?.pendingImport()
+    override fun keepPendingImport() { target?.keepPendingImport() }
     override fun updatePendingImport(plan: ImportPlan) { target?.updatePendingImport(plan) }
     override suspend fun confirmPendingImport(): Int? = target?.confirmPendingImport()
     override fun cancelPendingImport(): Boolean = target?.cancelPendingImport() ?: false
