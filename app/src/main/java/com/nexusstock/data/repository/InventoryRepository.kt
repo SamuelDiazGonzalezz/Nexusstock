@@ -18,6 +18,8 @@ interface InventoryRepository {
     /** Guarda varios productos en una sola transacción: si uno falla, no se guarda ninguno. */
     suspend fun saveAll(products: List<Product>)
     suspend fun delete(product: Product)
+    /** Vacía el inventario. Devuelve cuántos productos se han borrado. Las categorías se conservan. */
+    suspend fun deleteAll(): Int
 
     /** Suma (o resta, si [delta] es negativo) unidades. Crea el producto si no existe y delta > 0. */
     suspend fun adjustStock(name: String, delta: Int): Product?

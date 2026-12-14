@@ -41,6 +41,10 @@ abstract class ProductDao {
     @Delete
     abstract suspend fun delete(product: ProductEntity)
 
+    /** Borra todos los productos. Sus enlaces a categorías se van en cascada; las categorías se conservan. */
+    @Query("DELETE FROM products")
+    abstract suspend fun deleteAll(): Int
+
     // --- Categorías ---
 
     @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE")
