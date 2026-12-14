@@ -142,4 +142,20 @@ class GroqNexusTest {
 
         assertEquals(15, actions.imported!!.single { it.name == "Tornillos" }.quantity)
     }
+
+    @Test
+    fun `con un CSV pendiente la IA lo ve y no pide otro archivo`() = runBlocking {
+        val actions = FakeAppActions(pending = com.nexusstock.data.csv.CsvImporter(repo).plan("nombre;cantidad\nTornillos;20"))
+        val api = ScriptedApi(
+            { toolCall("call_1", "importar_csv", "{}") },
+            { answer("Ya tienes un archivo pendiente.") }
+        )
+        GroqNexus(api, InventoryTools(repo, actions), "openai/gpt-oss-120b").reply("importa todo sin 5 tornillos")
+
+        val system = api.requests[0].getJSONArray("messages").getJSONObject(0).getString("content")
+        assertTrue(system, system.contains("**Tornillos**: 20 uds."))
+        assertEquals("no vuelve a pedir archivo", 0, actions.importRequests)
+        val toolResult = api.requests[1].getJSONArray("messages").let { it.getJSONObject(it.length() - 1) }
+        assertTrue(toolResult.getString("content").contains("modificar_importacion"))
+    }
 }

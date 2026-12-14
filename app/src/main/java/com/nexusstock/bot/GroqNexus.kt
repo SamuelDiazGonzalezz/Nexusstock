@@ -23,7 +23,8 @@ class GroqNexus(
 
     override suspend fun reply(input: String): String {
         executedTools = 0
-        val messages = JSONArray().put(message("system", systemPrompt()))
+        val system = listOfNotNull(systemPrompt(), tools.contextNote()).joinToString("\n\n")
+        val messages = JSONArray().put(message("system", system))
         history.forEach { messages.put(it) }
         messages.put(message("user", input))
 

@@ -56,7 +56,7 @@ class InventoryTools(
         if (actions != null) {
             put(tool(
                 "importar_csv",
-                "Muestra al usuario el botón para elegir un archivo CSV del móvil e importar productos. " +
+                "Muestra al usuario el botón para elegir un archivo CSV NUEVO del móvil. No la uses si ya hay un CSV pendiente. " +
                     "Úsala cuando quiera importar, cargar o subir productos desde un archivo. " +
                     "Tú no puedes leer el archivo: la app lo abre, enseña un resumen y el usuario confirma."
             ))
@@ -98,6 +98,12 @@ class InventoryTools(
         }
     }
 
+    /** Estado de la app que el modelo necesita saber en cada mensaje (p. ej. un CSV pendiente de importar). */
+    fun contextNote(): String? = actions?.pendingImport()?.let { plan ->
+        "Ahora mismo hay un CSV leído y pendiente de importar. Si el usuario habla de importar, se refiere a este archivo:\n" +
+            plan.details()
+    }
+
     /** Ejecuta la herramienta [name] y devuelve el resultado como JSON (texto) para el modelo. */
     suspend fun execute(name: String, rawArguments: String): String {
         val args = runCatching { JSONObject(rawArguments.ifBlank { "{}" }) }.getOrElse { JSONObject() }
@@ -116,8 +122,16 @@ class InventoryTools(
                     ok("eliminado", it.name)
                 } ?: notFound(args.getString("nombre"))
                 "importar_csv" -> requireActions().let {
-                    it.requestCsvImport()
-                    ok("accion", "La app muestra el botón «Elegir archivo CSV». Pide al usuario que lo pulse.")
+                    if (it.pendingImport() != null) {
+                        // Con un CSV ya leído, "importa todo…" va sobre ese archivo, no sobre uno nuevo.
+                        error(
+                            "Ya hay un CSV pendiente de importar. Usa modificar_importacion y confirmar_importacion " +
+                                "(o cancelar_importacion si el usuario quiere elegir otro archivo)."
+                        )
+                    } else {
+                        it.requestCsvImport()
+                        ok("accion", "La app muestra el botón «Elegir archivo CSV». Pide al usuario que lo pulse.")
+                    }
                 }
                 "exportar_csv" -> requireActions().exportCsv()?.let {
                     ok("archivo", it.fileName)
