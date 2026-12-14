@@ -108,9 +108,27 @@ class ChatViewModel(
     /** Lo piden las reglas o Groq: aparece el botón «Elegir archivo CSV». */
     override fun requestCsvImport() = _uiState.update { it.copy(offerCsvPicker = true, pendingImport = null, export = null) }
 
-    override fun repeatedInPendingImport(): String? {
+    override fun pendingImport(): ImportPlan? {
         importTouched = true
-        return _uiState.value.pendingImport?.repeatedSummary()
+        return _uiState.value.pendingImport
+    }
+
+    override fun updatePendingImport(plan: ImportPlan) {
+        importTouched = true
+        _uiState.update { it.copy(pendingImport = plan.takeIf { p -> p.hasChanges }) }
+    }
+
+    override suspend fun confirmPendingImport(): Int? {
+        val plan = _uiState.value.pendingImport ?: return null
+        val saved = importer.apply(plan)
+        _uiState.update { it.copy(pendingImport = null) }
+        return saved
+    }
+
+    override fun cancelPendingImport(): Boolean {
+        val hadImport = _uiState.value.pendingImport != null
+        _uiState.update { it.copy(pendingImport = null) }
+        return hadImport
     }
 
     /** El usuario ha pulsado el botón para elegir el archivo (o ha pasado a otra cosa). */

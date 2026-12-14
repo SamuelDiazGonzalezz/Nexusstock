@@ -98,7 +98,7 @@ class InventoryTools(
                         .put("productos", it.productCount)
                         .put("accion", "La app muestra los botones «Guardar archivo» y «Compartir».")
                 } ?: error("El inventario está vacío, no hay nada que exportar.")
-                "ver_repetidos" -> requireActions().repeatedInPendingImport()?.let { ok("repetidos", it) }
+                "ver_repetidos" -> requireActions().pendingImport()?.let { ok("repetidos", it.repeatedSummary()) }
                     ?: error("No hay ninguna importación pendiente. Primero hay que elegir un archivo CSV.")
                 else -> error("Herramienta desconocida: $name")
             }

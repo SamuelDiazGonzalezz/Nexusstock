@@ -1,5 +1,7 @@
 package com.nexusstock.bot
 
+import com.nexusstock.data.csv.ImportPlan
+
 /**
  * Acciones de la app que Nexus puede pedir y que no son datos del inventario:
  * importar y exportar en CSV necesitan la pantalla (selector de archivos, guardar, compartir).
@@ -12,8 +14,17 @@ interface AppActions {
     /** Genera el CSV y la pantalla ofrece guardarlo o compartirlo. Devuelve el nombre y nº de productos, o null si está vacío. */
     suspend fun exportCsv(): ExportedCsv?
 
-    /** Productos del CSV pendiente de importar que ya existen, o null si no hay ninguna importación pendiente. */
-    fun repeatedInPendingImport(): String?
+    /** CSV leído y pendiente de confirmar, o null si no hay ninguna importación pendiente. */
+    fun pendingImport(): ImportPlan?
+
+    /** Sustituye la importación pendiente (p. ej. tras quitar un producto o cambiar una cantidad). */
+    fun updatePendingImport(plan: ImportPlan)
+
+    /** Guarda la importación pendiente. Devuelve cuántos productos se han guardado, o null si no había ninguna. */
+    suspend fun confirmPendingImport(): Int?
+
+    /** Descarta la importación pendiente. Devuelve false si no había ninguna. */
+    fun cancelPendingImport(): Boolean
 }
 
 data class ExportedCsv(val fileName: String, val productCount: Int)
@@ -27,5 +38,8 @@ class AppActionsBridge : AppActions {
 
     override fun requestCsvImport() { target?.requestCsvImport() }
     override suspend fun exportCsv(): ExportedCsv? = target?.exportCsv()
-    override fun repeatedInPendingImport(): String? = target?.repeatedInPendingImport()
+    override fun pendingImport(): ImportPlan? = target?.pendingImport()
+    override fun updatePendingImport(plan: ImportPlan) { target?.updatePendingImport(plan) }
+    override suspend fun confirmPendingImport(): Int? = target?.confirmPendingImport()
+    override fun cancelPendingImport(): Boolean = target?.cancelPendingImport() ?: false
 }
