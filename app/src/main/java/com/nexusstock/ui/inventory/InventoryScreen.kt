@@ -18,11 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -66,6 +64,18 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
         if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
     }
 
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) {
+        val hasProducts = state.products.isNotEmpty() || query.isNotBlank()
+        InventorySettingsSheet(
+            hasProducts = hasProducts,
+            onImport = { pickCsv.launch(CsvFiles.MIME_TYPES) },
+            onSave = { viewModel.exportCsv(ExportTarget.SAVE) },
+            onShare = { viewModel.exportCsv(ExportTarget.SHARE) },
+            onDismiss = { showSettings = false }
+        )
+    }
+
     val exportActions = rememberCsvExportActions()
     LaunchedEffect(export) {
         export?.let {
@@ -81,17 +91,9 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Inventario", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = { pickCsv.launch(CsvFiles.MIME_TYPES) }) {
-                    Icon(Icons.Outlined.UploadFile, contentDescription = "Importar inventario desde un archivo CSV")
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Ajustes del inventario")
                 }
-                IconButton(
-                    onClick = { viewModel.exportCsv(ExportTarget.SAVE) },
-                    enabled = state.products.isNotEmpty() || query.isNotBlank()
-                ) { Icon(Icons.Outlined.FileDownload, contentDescription = "Guardar inventario como archivo CSV") }
-                IconButton(
-                    onClick = { viewModel.exportCsv(ExportTarget.SHARE) },
-                    enabled = state.products.isNotEmpty() || query.isNotBlank()
-                ) { Icon(Icons.Outlined.Share, contentDescription = "Compartir inventario en CSV") }
             }
             OutlinedTextField(
                 value = query,
