@@ -89,4 +89,43 @@ class GroqNexusTest {
 
         assertEquals(4, repo.findByName("Tuercas")?.quantity)
     }
+
+    @Test
+    fun `la IA decide exportar e importar con las herramientas de la app`() = runBlocking {
+        val actions = FakeAppActions()
+        val api = ScriptedApi(
+            { toolCall("call_1", "exportar_csv", "{}") },
+            { answer("Listo, elige si lo guardas o lo compartes.") },
+            { toolCall("call_2", "importar_csv", "{}") },
+            { answer("Pulsa el botón para elegir el archivo.") }
+        )
+        val nexus = GroqNexus(api, InventoryTools(repo, actions), "openai/gpt-oss-120b")
+
+        nexus.reply("pásame todo en un excel")
+        assertEquals(1, actions.exportRequests)
+        val exportResult = api.requests[1].getJSONArray("messages").let { it.getJSONObject(it.length() - 1) }
+        assertTrue(exportResult.getString("content").contains("nexusstock-2026-12-14.csv"))
+
+        nexus.reply("tengo un archivo con productos, mételo")
+        assertEquals(1, actions.importRequests)
+
+        val names = api.requests[0].getJSONArray("tools").let { tools ->
+            List(tools.length()) { tools.getJSONObject(it).getJSONObject("function").getString("name") }
+        }
+        assertTrue(names.containsAll(listOf("importar_csv", "exportar_csv", "ver_repetidos")))
+    }
+
+    @Test
+    fun `sin acciones de la app no se ofrecen las herramientas de CSV`() {
+        val names = tools.definitions.let { defs ->
+            List(defs.length()) { defs.getJSONObject(it).getJSONObject("function").getString("name") }
+        }
+        assertFalse(names.contains("exportar_csv"))
+    }
+
+    @Test
+    fun `ver repetidos sin importacion pendiente devuelve un error para el modelo`() = runBlocking {
+        val result = JSONObject(InventoryTools(repo, FakeAppActions()).execute("ver_repetidos", "{}"))
+        assertFalse(result.getBoolean("ok"))
+    }
 }

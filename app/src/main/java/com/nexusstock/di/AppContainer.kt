@@ -28,7 +28,7 @@ class AppContainer(context: Context) {
 
     val nexusBot: NexusBot = NexusBot(
         ai = BuildConfig.GROQ_API_KEY.takeIf { it.isNotBlank() }?.let { key ->
-            GroqNexus(GroqClient(key), InventoryTools(inventoryRepository), BuildConfig.GROQ_MODEL)
+            GroqNexus(GroqClient(key), InventoryTools(inventoryRepository, appActions), BuildConfig.GROQ_MODEL)
         },
         local = RuleBasedNexus(inventoryRepository, appActions)
     )

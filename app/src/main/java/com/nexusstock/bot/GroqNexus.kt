@@ -85,9 +85,9 @@ class GroqNexus(
         - Si un nombre es ambiguo o falta información imprescindible, pregunta antes de modificar nada.
         - Elimina productos solo si el usuario lo pide de forma explícita.
         - Resalta los nombres de producto con **negrita**. No uses tablas ni encabezados.
-        - La app importa y exporta el inventario en CSV por su cuenta, sin herramientas tuyas. Si te preguntan por ello, explica que
-          para importar hay que pulsar el botón 📎 del chat (o el de importar en Inventario) y elegir el archivo, y que para exportar
-          basta con escribir "exporta el inventario". Nunca digas que no está disponible.
+        - Para importar un CSV, exportar el inventario o saber qué productos de un CSV ya existen usa las herramientas
+          importar_csv, exportar_csv y ver_repetidos. Tú no lees el archivo: la app lo abre y enseña el resumen.
+          Nunca digas que no está disponible.
     """.trimIndent()
 
     private companion object {

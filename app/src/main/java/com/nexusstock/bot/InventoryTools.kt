@@ -9,7 +9,10 @@ import org.json.JSONObject
  * Herramientas que el modelo puede invocar (tool calling).
  * El modelo decide qué función llamar; la app la ejecuta contra el repositorio y le devuelve el resultado.
  */
-class InventoryTools(private val repository: InventoryRepository) {
+class InventoryTools(
+    private val repository: InventoryRepository,
+    private val actions: AppActions? = null
+) {
 
     /** Definiciones en formato JSON Schema que se envían a Groq. */
     val definitions: JSONArray = JSONArray().apply {
@@ -50,6 +53,23 @@ class InventoryTools(private val repository: InventoryRepository) {
         put(tool("eliminar_producto", "Elimina un producto del inventario de forma permanente.", required = listOf("nombre")) {
             put("nombre", prop("string", "Nombre del producto"))
         })
+        if (actions != null) {
+            put(tool(
+                "importar_csv",
+                "Muestra al usuario el botón para elegir un archivo CSV del móvil e importar productos. " +
+                    "Úsala cuando quiera importar, cargar o subir productos desde un archivo. " +
+                    "Tú no puedes leer el archivo: la app lo abre, enseña un resumen y el usuario confirma."
+            ))
+            put(tool(
+                "exportar_csv",
+                "Genera un CSV con todo el inventario. La app muestra los botones Guardar archivo y Compartir."
+            ))
+            put(tool(
+                "ver_repetidos",
+                "Lista los productos del CSV pendiente de importar que ya existen en el inventario, " +
+                    "con su cantidad antes y después de importar."
+            ))
+        }
     }
 
     /** Ejecuta la herramienta [name] y devuelve el resultado como JSON (texto) para el modelo. */
@@ -69,11 +89,24 @@ class InventoryTools(private val repository: InventoryRepository) {
                     repository.delete(it)
                     ok("eliminado", it.name)
                 } ?: notFound(args.getString("nombre"))
+                "importar_csv" -> requireActions().let {
+                    it.requestCsvImport()
+                    ok("accion", "La app muestra el botón «Elegir archivo CSV». Pide al usuario que lo pulse.")
+                }
+                "exportar_csv" -> requireActions().exportCsv()?.let {
+                    ok("archivo", it.fileName)
+                        .put("productos", it.productCount)
+                        .put("accion", "La app muestra los botones «Guardar archivo» y «Compartir».")
+                } ?: error("El inventario está vacío, no hay nada que exportar.")
+                "ver_repetidos" -> requireActions().repeatedInPendingImport()?.let { ok("repetidos", it) }
+                    ?: error("No hay ninguna importación pendiente. Primero hay que elegir un archivo CSV.")
                 else -> error("Herramienta desconocida: $name")
             }
         }.getOrElse { error(it.message ?: "Error al ejecutar $name") }
         return result.toString()
     }
+
+    private fun requireActions() = actions ?: throw IllegalStateException("Esta acción no está disponible aquí.")
 
     private suspend fun saveProduct(args: JSONObject): JSONObject {
         val name = args.getString("nombre").trim()
