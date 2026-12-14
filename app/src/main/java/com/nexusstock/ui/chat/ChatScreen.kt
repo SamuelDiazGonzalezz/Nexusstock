@@ -75,6 +75,13 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
 
     state.export?.let { export -> CsvExportDialog(export, onDone = viewModel::onExportHandled) }
 
+    LaunchedEffect(state.openCsvPicker) {
+        if (state.openCsvPicker) {
+            pickCsv.launch(CsvFiles.MIME_TYPES)
+            viewModel.onCsvPickerOpened()
+        }
+    }
+
     LaunchedEffect(state.messages.size, state.isTyping) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
     }

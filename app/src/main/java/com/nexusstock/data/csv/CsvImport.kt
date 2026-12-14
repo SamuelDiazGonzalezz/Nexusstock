@@ -82,4 +82,15 @@ class CsvImporter(
         repository.saveAll(plan.products)
         return plan.products.size
     }
+
+    companion object {
+        private val IMPORT_VERB = Regex("\\b(importa\\w*|carga\\w*|sube|subir|subo)\\b")
+        private val IMPORT_OBJECT = Regex("\\b(csv|archivo|fichero|inventario|excel)\\b")
+
+        /** Detecta peticiones como "quiero importar un archivo" o "sube un csv". */
+        fun isImportRequest(text: String): Boolean {
+            val normalized = text.lowercase()
+            return IMPORT_VERB.containsMatchIn(normalized) && IMPORT_OBJECT.containsMatchIn(normalized)
+        }
+    }
 }

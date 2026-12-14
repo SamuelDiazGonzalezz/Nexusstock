@@ -69,4 +69,12 @@ class CsvImporterTest {
         assertFalse(empty.hasChanges)
         assertTrue(empty.summary("malo.csv").contains("No hay nada que importar"))
     }
+
+    @Test
+    fun `reconoce las peticiones de importar`() {
+        listOf("quiero importar un archivo", "Importa un CSV", "sube el inventario", "cargar un fichero")
+            .forEach { assertTrue(it, CsvImporter.isImportRequest(it)) }
+        listOf("exporta el inventario", "añade 10 tornillos", "importante: revisa el stock", "lista")
+            .forEach { assertFalse(it, CsvImporter.isImportRequest(it)) }
+    }
 }
