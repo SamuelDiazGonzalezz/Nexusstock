@@ -32,6 +32,25 @@ fun ProductEditorDialog(
     var quantity by remember { mutableStateOf(product?.quantity?.toString() ?: "0") }
     var minStock by remember { mutableStateOf(product?.minStock?.toString() ?: "5") }
     var price by remember { mutableStateOf(product?.price?.toString() ?: "0") }
+    var confirmingDelete by remember { mutableStateOf(false) }
+
+    if (confirmingDelete && product != null) {
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = false },
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            title = { Text("¿Eliminar producto?") },
+            text = { Text("Se eliminará «${product.name}» del inventario.") },
+            confirmButton = {
+                TextButton(onClick = { onDelete(product) }) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDelete = false }) { Text("Cancelar") }
+            }
+        )
+        return
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -67,7 +86,7 @@ fun ProductEditorDialog(
         dismissButton = {
             Row {
                 if (product != null) {
-                    TextButton(onClick = { onDelete(product) }) {
+                    TextButton(onClick = { confirmingDelete = true }) {
                         Text("Eliminar", color = MaterialTheme.colorScheme.error)
                     }
                 }
