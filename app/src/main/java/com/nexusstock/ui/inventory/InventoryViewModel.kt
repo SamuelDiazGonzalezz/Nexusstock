@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexusstock.data.model.Product
 import com.nexusstock.data.repository.InventoryRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -22,6 +25,10 @@ class InventoryViewModel(private val repository: InventoryRepository) : ViewMode
 
     private val query = MutableStateFlow("")
     private val editor = MutableStateFlow<Pair<Boolean, Product?>>(false to null)
+    private val deleted = MutableSharedFlow<Product>(extraBufferCapacity = 1)
+
+    /** Productos recién borrados, para ofrecer "Deshacer" en un Snackbar. */
+    val deletedProducts: SharedFlow<Product> = deleted.asSharedFlow()
 
     val uiState: StateFlow<InventoryUiState> =
         combine(repository.observeProducts(), query, editor) { products, q, (open, editing) ->
@@ -51,6 +58,11 @@ class InventoryViewModel(private val repository: InventoryRepository) : ViewMode
     fun delete(product: Product) = viewModelScope.launch {
         repository.delete(product)
         closeEditor()
+        deleted.emit(product)
+    }
+
+    fun undoDelete(product: Product) = viewModelScope.launch {
+        runCatching { repository.restore(product) }
     }
 
     fun changeStock(product: Product, delta: Int) = viewModelScope.launch {
