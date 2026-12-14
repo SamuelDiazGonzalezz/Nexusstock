@@ -22,7 +22,9 @@ data class InventoryUiState(
     val products: List<Product> = emptyList(),
     val categories: List<String> = emptyList(),
     val editing: Product? = null,
-    val isEditorOpen: Boolean = false
+    val isEditorOpen: Boolean = false,
+    /** Productos del inventario completo, sin el filtro de búsqueda. */
+    val totalCount: Int = 0
 )
 
 /** Qué hacer con el CSV exportado desde Inventario: cada opción tiene su botón. */
@@ -60,6 +62,7 @@ class InventoryViewModel(
                         it.categories.any { category -> category.contains(q, ignoreCase = true) }
                 },
                 categories = categories,
+                totalCount = products.size,
                 editing = editing,
                 isEditorOpen = open
             )
@@ -121,6 +124,11 @@ class InventoryViewModel(
     fun delete(product: Product) = viewModelScope.launch {
         repository.delete(product)
         closeEditor()
+    }
+
+    /** Vacía el inventario después de que el usuario lo confirme. */
+    fun deleteAll() = viewModelScope.launch {
+        runCatching { repository.deleteAll() }
     }
 
     fun changeStock(product: Product, delta: Int) = viewModelScope.launch {

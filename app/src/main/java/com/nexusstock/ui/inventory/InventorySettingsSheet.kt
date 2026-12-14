@@ -4,10 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -25,10 +27,11 @@ private data class SettingsOption(
     val title: String,
     val description: String,
     val enabled: Boolean = true,
+    val destructive: Boolean = false,
     val onClick: () -> Unit
 )
 
-/** Ajustes del inventario: importar, guardar y compartir en CSV, agrupados en un panel inferior. */
+/** Ajustes del inventario: importar, guardar y compartir en CSV y vaciar el inventario, en un panel inferior. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InventorySettingsSheet(
@@ -36,6 +39,7 @@ fun InventorySettingsSheet(
     onImport: () -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit,
+    onDeleteAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val emptyHint = "El inventario está vacío"
@@ -48,6 +52,11 @@ fun InventorySettingsSheet(
         SettingsOption(
             Icons.Outlined.Share, "Compartir CSV",
             if (hasProducts) "Correo, WhatsApp, Drive…" else emptyHint, hasProducts, onShare
+        ),
+        SettingsOption(
+            Icons.Outlined.DeleteForever, "Eliminar todo el inventario",
+            if (hasProducts) "Borra todos los productos. Pide confirmación" else emptyHint, hasProducts,
+            destructive = true, onClick = onDeleteAll
         )
     )
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceVariant) {
@@ -58,16 +67,18 @@ fun InventorySettingsSheet(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
             options.forEach { option ->
+                if (option.destructive) HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 val alpha = if (option.enabled) 1f else 0.4f
+                val tint = if (option.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                 ListItem(
                     headlineContent = { Text(option.title) },
                     supportingContent = { Text(option.description) },
                     leadingContent = { Icon(option.icon, contentDescription = null) },
                     colors = ListItemDefaults.colors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        headlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+                        headlineColor = tint.copy(alpha = alpha),
                         supportingColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
-                        leadingIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
+                        leadingIconColor = tint.copy(alpha = alpha)
                     ),
                     modifier = Modifier.clickable(enabled = option.enabled) {
                         onDismiss()
