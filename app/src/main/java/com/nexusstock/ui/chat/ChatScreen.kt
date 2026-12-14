@@ -75,12 +75,6 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
 
     state.export?.let { export -> CsvExportDialog(export, onDone = viewModel::onExportHandled) }
 
-    LaunchedEffect(state.openCsvPicker) {
-        if (state.openCsvPicker) {
-            pickCsv.launch(CsvFiles.MIME_TYPES)
-            viewModel.onCsvPickerOpened()
-        }
-    }
 
     LaunchedEffect(state.messages.size, state.isTyping) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
@@ -115,6 +109,19 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
         ) {
             items(state.messages, key = { it.id }) { MessageBubble(it) }
             if (state.isTyping) item { MessageBubble(ChatMessage(text = "…", sender = Sender.NEXUS)) }
+        }
+
+        if (state.offerCsvPicker) {
+            Button(
+                onClick = {
+                    viewModel.onCsvPickerOpened()
+                    pickCsv.launch(CsvFiles.MIME_TYPES)
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Outlined.AttachFile, contentDescription = null)
+                Text("Elegir archivo CSV", Modifier.padding(start = 8.dp))
+            }
         }
 
         state.pendingImport?.let { plan ->

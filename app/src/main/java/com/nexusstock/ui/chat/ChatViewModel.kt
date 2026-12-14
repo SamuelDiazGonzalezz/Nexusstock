@@ -29,8 +29,8 @@ data class ChatUiState(
     val pendingImport: ImportPlan? = null,
     /** CSV generado: la pantalla pregunta si guardarlo como archivo o compartirlo. */
     val export: CsvExport? = null,
-    /** El usuario ha pedido importar escribiendo: la pantalla abre el selector de archivos. */
-    val openCsvPicker: Boolean = false
+    /** El usuario ha pedido importar escribiendo: la pantalla ofrece un botón para elegir el archivo. */
+    val offerCsvPicker: Boolean = false
 )
 
 class ChatViewModel(
@@ -48,7 +48,12 @@ class ChatViewModel(
         val message = text.trim()
         if (message.isEmpty() || _uiState.value.isTyping) return
         _uiState.update {
-            it.copy(messages = it.messages + ChatMessage(text = message, sender = Sender.USER), input = "", isTyping = true)
+            it.copy(
+                messages = it.messages + ChatMessage(text = message, sender = Sender.USER),
+                input = "",
+                isTyping = true,
+                offerCsvPicker = false
+            )
         }
         if (CsvExporter.isExportRequest(message)) {
             exportInventory()
@@ -59,7 +64,7 @@ class ChatViewModel(
                 it.copy(
                     messages = it.messages + ChatMessage(text = IMPORT_PROMPT, sender = Sender.NEXUS),
                     isTyping = false,
-                    openCsvPicker = true
+                    offerCsvPicker = true
                 )
             }
             return
@@ -100,8 +105,8 @@ class ChatViewModel(
 
     // ---------- Importar CSV ----------
 
-    /** La pantalla ya ha abierto el selector de archivos. */
-    fun onCsvPickerOpened() = _uiState.update { it.copy(openCsvPicker = false) }
+    /** El usuario ha pulsado el botón para elegir el archivo (o ha pasado a otra cosa). */
+    fun onCsvPickerOpened() = _uiState.update { it.copy(offerCsvPicker = false) }
 
     /** El usuario ha elegido un archivo con el botón 📎. Se lee y se enseña el resumen, sin guardar. */
     fun onCsvSelected(file: Result<CsvFile>) {
@@ -110,7 +115,8 @@ class ChatViewModel(
             it.copy(
                 messages = it.messages + ChatMessage(text = "📎 $name", sender = Sender.USER),
                 isTyping = true,
-                pendingImport = null
+                pendingImport = null,
+                offerCsvPicker = false
             )
         }
         viewModelScope.launch {
@@ -156,8 +162,7 @@ class ChatViewModel(
     }
 
     private companion object {
-        const val IMPORT_PROMPT = "Elige el archivo CSV que quieres importar. Te enseñaré un resumen antes de guardar nada. " +
-            "La próxima vez también puedes usar el botón 📎."
+        const val IMPORT_PROMPT = "Pulsa **Elegir archivo CSV** cuando quieras. Te enseñaré un resumen antes de guardar nada."
         const val FORMAT_HELP = "La primera fila tiene que llevar los nombres de las columnas, por ejemplo:\n" +
             "nombre;categorias;cantidad;stock_minimo;precio\n" +
             "Agua 1L;Bebidas|Frío;24;6;0,65"
