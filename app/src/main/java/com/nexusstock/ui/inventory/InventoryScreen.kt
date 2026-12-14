@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -30,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -42,7 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.Product
 import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.components.NexusCard
-import com.nexusstock.ui.csv.CsvExportDialog
+import com.nexusstock.ui.csv.rememberCsvExportActions
 import com.nexusstock.ui.csv.CsvFiles
 import com.nexusstock.ui.theme.NexusWarning
 import kotlinx.coroutines.launch
@@ -59,7 +61,16 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
         if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
     }
 
-    export?.let { CsvExportDialog(it, onDone = viewModel::onExportHandled) }
+    val exportActions = rememberCsvExportActions()
+    LaunchedEffect(export) {
+        export?.let {
+            when (it.target) {
+                ExportTarget.SAVE -> exportActions.save(it.csv)
+                ExportTarget.SHARE -> exportActions.share(it.csv)
+            }
+            viewModel.onExportHandled()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -69,9 +80,13 @@ fun InventoryScreen(viewModel: InventoryViewModel = viewModel(factory = AppViewM
                     Icon(Icons.Outlined.UploadFile, contentDescription = "Importar inventario desde un archivo CSV")
                 }
                 IconButton(
-                    onClick = viewModel::exportCsv,
+                    onClick = { viewModel.exportCsv(ExportTarget.SAVE) },
                     enabled = state.products.isNotEmpty() || query.isNotBlank()
-                ) { Icon(Icons.Outlined.Share, contentDescription = "Exportar inventario en CSV") }
+                ) { Icon(Icons.Outlined.FileDownload, contentDescription = "Guardar inventario como archivo CSV") }
+                IconButton(
+                    onClick = { viewModel.exportCsv(ExportTarget.SHARE) },
+                    enabled = state.products.isNotEmpty() || query.isNotBlank()
+                ) { Icon(Icons.Outlined.Share, contentDescription = "Compartir inventario en CSV") }
             }
             OutlinedTextField(
                 value = query,

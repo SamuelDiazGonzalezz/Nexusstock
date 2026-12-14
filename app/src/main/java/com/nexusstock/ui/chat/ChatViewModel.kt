@@ -27,7 +27,7 @@ data class ChatUiState(
     val isAiEnabled: Boolean = false,
     /** Importación leída y pendiente de que el usuario pulse Importar o Cancelar. */
     val pendingImport: ImportPlan? = null,
-    /** CSV generado: la pantalla pregunta si guardarlo como archivo o compartirlo. */
+    /** CSV generado: la pantalla ofrece los botones Guardar archivo y Compartir. */
     val export: CsvExport? = null,
     /** El usuario ha pedido importar escribiendo: la pantalla ofrece un botón para elegir el archivo. */
     val offerCsvPicker: Boolean = false
@@ -52,7 +52,8 @@ class ChatViewModel(
                 messages = it.messages + ChatMessage(text = message, sender = Sender.USER),
                 input = "",
                 isTyping = true,
-                offerCsvPicker = false
+                offerCsvPicker = false,
+                export = null
             )
         }
         if (CsvExporter.isExportRequest(message)) {
@@ -100,7 +101,7 @@ class ChatViewModel(
         }
     }
 
-    /** El usuario ya ha guardado, compartido o cerrado el diálogo de exportar. */
+    /** El usuario ya ha pulsado Guardar archivo o Compartir. */
     fun onExportHandled() = _uiState.update { it.copy(export = null) }
 
     // ---------- Importar CSV ----------

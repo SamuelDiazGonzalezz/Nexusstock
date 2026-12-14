@@ -57,7 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Sender
 import com.nexusstock.ui.AppViewModelProvider
-import com.nexusstock.ui.csv.CsvExportDialog
+import com.nexusstock.ui.csv.rememberCsvExportActions
 import com.nexusstock.ui.csv.CsvFiles
 import kotlinx.coroutines.launch
 
@@ -73,7 +73,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
         if (uri != null) scope.launch { viewModel.onCsvSelected(runCatching { CsvFiles.read(context, uri) }) }
     }
 
-    state.export?.let { export -> CsvExportDialog(export, onDone = viewModel::onExportHandled) }
+    val exportActions = rememberCsvExportActions()
 
 
     LaunchedEffect(state.messages.size, state.isTyping) {
@@ -121,6 +121,28 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
             ) {
                 Icon(Icons.Outlined.AttachFile, contentDescription = null)
                 Text("Elegir archivo CSV", Modifier.padding(start = 8.dp))
+            }
+        }
+
+        state.export?.let { export ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        exportActions.save(export)
+                        viewModel.onExportHandled()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Guardar archivo") }
+                Button(
+                    onClick = {
+                        exportActions.share(export)
+                        viewModel.onExportHandled()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Compartir") }
             }
         }
 

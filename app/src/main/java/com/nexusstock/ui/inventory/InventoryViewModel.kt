@@ -25,6 +25,11 @@ data class InventoryUiState(
     val isEditorOpen: Boolean = false
 )
 
+/** Qué hacer con el CSV exportado desde Inventario: cada opción tiene su botón. */
+enum class ExportTarget { SAVE, SHARE }
+
+data class PendingExport(val csv: CsvExport, val target: ExportTarget)
+
 /** Estado de una importación de CSV lanzada desde Inventario. */
 sealed interface InventoryImport {
     /** Archivo leído: se enseña el resumen y se espera a que el usuario confirme. */
@@ -60,13 +65,13 @@ class InventoryViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InventoryUiState())
 
-    private val _export = MutableStateFlow<CsvExport?>(null)
-    /** CSV generado: la pantalla pregunta si guardarlo como archivo o compartirlo. */
-    val export: StateFlow<CsvExport?> = _export.asStateFlow()
+    private val _export = MutableStateFlow<PendingExport?>(null)
+    /** CSV generado y lo que el usuario quiere hacer con él (guardar o compartir). */
+    val export: StateFlow<PendingExport?> = _export.asStateFlow()
 
     /** Exporta el inventario completo (no solo lo filtrado por la búsqueda). */
-    fun exportCsv() = viewModelScope.launch {
-        _export.value = runCatching { exporter.export() }.getOrNull()
+    fun exportCsv(target: ExportTarget) = viewModelScope.launch {
+        _export.value = runCatching { exporter.export() }.getOrNull()?.let { PendingExport(it, target) }
     }
 
     fun onExportHandled() { _export.value = null }
