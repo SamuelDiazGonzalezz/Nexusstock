@@ -226,7 +226,7 @@ class InventoryTools(
             throw AmbiguousNameException("Hay varios productos que coinciden con \"$query\": ${matches.joinToString { it.name }}. Hay que preguntar cuál.")
         }
         matches.singleOrNull()?.let {
-            throw IllegalStateException("No hay ningún producto llamado \"$query\"; el más parecido es \"${it.name}\". Hay que preguntar si se refiere a ese.")
+            throw AmbiguousNameException("No hay ningún producto llamado \"$query\"; el más parecido es \"${it.name}\". Hay que preguntar si se refiere a ese.")
         }
         return null
     }
