@@ -75,7 +75,7 @@ import com.nexusstock.data.model.Sender
 import com.nexusstock.ui.AppViewModelProvider
 import com.nexusstock.ui.theme.NexusBlueBubble
 
-private val suggestions = listOf("ayuda", "lista", "stock bajo", "añade 10 tornillos", "cuántos tornillos hay")
+private val suggestions = listOf("ayuda", "lista", "stock bajo")
 
 /** Atajos para modificar el producto abierto: los de cambio de stock solo rellenan el texto para ajustar la cantidad. */
 private data class ProductAction(val label: String, val sendNow: Boolean)

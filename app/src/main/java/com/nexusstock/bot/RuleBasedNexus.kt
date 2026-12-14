@@ -52,7 +52,7 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
 
         if (LIST.containsMatchIn(text)) {
             val all = repository.getAll()
-            return if (all.isEmpty()) "El inventario está vacío. Prueba con \"añade 10 tornillos\"."
+            return if (all.isEmpty()) "El inventario está vacío. Prueba con \"añade 10 productos\"."
             else "Tienes ${all.size} productos:\n" + all.toLines()
         }
 
@@ -92,12 +92,12 @@ class RuleBasedNexus(private val repository: InventoryRepository) : NexusEngine 
 
         val HELP = """
             Puedo ayudarte con esto:
-            • "añade 10 tornillos"
-            • "quita 3 tornillos"
-            • "cuántos tornillos hay"
+            • "añade 10 productos"
+            • "quita 3 productos"
+            • "cuántos productos hay"
             • "lista" o "stock bajo"
-            • "busca torn"
-            • "elimina tornillos"
+            • "busca prod"
+            • "elimina productos"
         """.trimIndent()
     }
 }
