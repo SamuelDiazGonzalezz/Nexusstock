@@ -148,7 +148,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel(factory = AppViewModelProvid
         }
 
         state.pendingImport?.let { plan ->
-            if (plan.toUpdate.isNotEmpty()) {
+            if (plan.toUpdate.isNotEmpty() && !state.repeatedShown) {
                 TextButton(onClick = viewModel::showRepeated, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text("Ver cuáles se repiten (${plan.toUpdate.size})")
                 }

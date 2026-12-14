@@ -33,7 +33,9 @@ data class ChatUiState(
     /** CSV generado: la pantalla ofrece los botones Guardar archivo y Compartir. */
     val export: CsvExport? = null,
     /** El usuario ha pedido importar escribiendo: la pantalla ofrece un botón para elegir el archivo. */
-    val offerCsvPicker: Boolean = false
+    val offerCsvPicker: Boolean = false,
+    /** Ya se ha enseñado la lista de repetidos de la importación pendiente: el botón deja de salir. */
+    val repeatedShown: Boolean = false
 )
 
 class ChatViewModel(
@@ -160,7 +162,8 @@ class ChatViewModel(
                 it.copy(
                     messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS),
                     isTyping = false,
-                    pendingImport = plan.getOrNull()?.takeIf { p -> p.hasChanges }
+                    pendingImport = plan.getOrNull()?.takeIf { p -> p.hasChanges },
+                    repeatedShown = false
                 )
             }
         }
@@ -184,6 +187,7 @@ class ChatViewModel(
     fun showRepeated() {
         val plan = _uiState.value.pendingImport ?: return
         replyLocally(plan.repeatedSummary())
+        _uiState.update { it.copy(repeatedShown = true) }
     }
 
     private fun replyLocally(text: String) = _uiState.update {
