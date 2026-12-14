@@ -169,7 +169,8 @@ fun InventoryScreen(
             }
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 96.dp)
+                // Solo lo justo para que el FAB (56 dp + 20 dp de margen) no tape el último producto.
+                contentPadding = PaddingValues(bottom = 84.dp)
             ) {
                 items(state.products, key = { it.id }) { product ->
                     ProductRow(
