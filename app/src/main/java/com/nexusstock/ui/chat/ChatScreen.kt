@@ -50,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexusstock.data.model.ChatMessage
 import com.nexusstock.data.model.Sender
 import com.nexusstock.ui.AppViewModelProvider
+import com.nexusstock.ui.theme.NexusBlueBubble
 
 private val suggestions = listOf("ayuda", "lista", "stock bajo", "añade 10 tornillos", "cuántos tornillos hay")
 
@@ -142,10 +143,10 @@ private fun MessageBubble(message: ChatMessage) {
         Text(
             text = message.text.withBold(),
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                .background(if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, shape)
+                .background(if (isUser) NexusBlueBubble else MaterialTheme.colorScheme.surface, shape)
                 .then(if (isUser) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape))
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         )
