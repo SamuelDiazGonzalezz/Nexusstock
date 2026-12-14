@@ -46,6 +46,12 @@ class ChatViewModel(
     private val _uiState = MutableStateFlow(ChatUiState(isAiEnabled = bot.isAiEnabled))
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
+    /**
+     * Se pone a true cuando Nexus usa la importación pendiente durante una respuesta.
+     * Si la respuesta trata de otra cosa, los botones de la importación desaparecen.
+     */
+    @Volatile private var importTouched = false
+
     init {
         // Nexus (reglas o Groq) pide importar/exportar a través de este ViewModel.
         actionsBridge?.target = this
@@ -69,12 +75,18 @@ class ChatViewModel(
                 export = null
             )
         }
+        importTouched = false
         viewModelScope.launch {
             if (!bot.isAiEnabled) delay(350) // pequeña pausa para que la respuesta se sienta natural
             val answer = runCatching { bot.reply(message) }
                 .getOrElse { "Ha ocurrido un error: ${it.message}" }
             _uiState.update {
-                it.copy(messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS), isTyping = false)
+                it.copy(
+                    messages = it.messages + ChatMessage(text = answer, sender = Sender.NEXUS),
+                    isTyping = false,
+                    // Después de otra operación no se quedan colgados Importar / Cancelar / Ver repetidos.
+                    pendingImport = if (importTouched) it.pendingImport else null
+                )
             }
         }
     }
@@ -84,7 +96,7 @@ class ChatViewModel(
     /** Lo piden las reglas o Groq: genera el CSV y la pantalla deja guardarlo o compartirlo. */
     override suspend fun exportCsv(): ExportedCsv? {
         val csv = exporter.export() ?: return null
-        _uiState.update { it.copy(export = csv) }
+        _uiState.update { it.copy(export = csv, pendingImport = null, offerCsvPicker = false) }
         return ExportedCsv(csv.fileName, csv.productCount)
     }
 
@@ -94,9 +106,12 @@ class ChatViewModel(
     // ---------- Importar CSV ----------
 
     /** Lo piden las reglas o Groq: aparece el botón «Elegir archivo CSV». */
-    override fun requestCsvImport() = _uiState.update { it.copy(offerCsvPicker = true) }
+    override fun requestCsvImport() = _uiState.update { it.copy(offerCsvPicker = true, pendingImport = null, export = null) }
 
-    override fun repeatedInPendingImport(): String? = _uiState.value.pendingImport?.repeatedSummary()
+    override fun repeatedInPendingImport(): String? {
+        importTouched = true
+        return _uiState.value.pendingImport?.repeatedSummary()
+    }
 
     /** El usuario ha pulsado el botón para elegir el archivo (o ha pasado a otra cosa). */
     fun onCsvPickerOpened() = _uiState.update { it.copy(offerCsvPicker = false) }
@@ -109,7 +124,8 @@ class ChatViewModel(
                 messages = it.messages + ChatMessage(text = "📎 $name", sender = Sender.USER),
                 isTyping = true,
                 pendingImport = null,
-                offerCsvPicker = false
+                offerCsvPicker = false,
+                export = null
             )
         }
         viewModelScope.launch {
