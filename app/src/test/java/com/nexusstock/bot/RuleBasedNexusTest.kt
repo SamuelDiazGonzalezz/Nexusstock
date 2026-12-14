@@ -24,6 +24,7 @@ internal class FakeRepository : InventoryRepository {
         products.value = products.value.filter { it.id != product.id } + product.copy(id = product.id.takeIf { it != 0L } ?: nextId++)
     }
     override suspend fun delete(product: Product) { products.value = products.value.filter { it.id != product.id } }
+    override suspend fun restore(product: Product) { products.value = products.value.filter { it.id != product.id } + product }
     override suspend fun adjustStock(name: String, delta: Int): Product? {
         val existing = findByName(name)
         val updated = when {

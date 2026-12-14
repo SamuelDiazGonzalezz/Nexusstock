@@ -12,6 +12,9 @@ interface InventoryRepository {
     suspend fun save(product: Product)
     suspend fun delete(product: Product)
 
+    /** Vuelve a insertar un producto borrado conservando su id (para "Deshacer"). */
+    suspend fun restore(product: Product)
+
     /** Suma (o resta, si [delta] es negativo) unidades. Crea el producto si no existe y delta > 0. */
     suspend fun adjustStock(name: String, delta: Int): Product?
 }
