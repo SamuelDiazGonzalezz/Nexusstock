@@ -94,8 +94,8 @@ class InventoryTools(private val repository: InventoryRepository) {
     }
 
     /**
-     * Busca un producto por nombre exacto o, si no, por coincidencia parcial única.
-     * Si hay varias coincidencias lanza un error para que el modelo pregunte al usuario.
+     * Busca un producto por nombre exacto. Si solo hay productos parecidos (uno o varios)
+     * lanza un error para que el modelo pregunte al usuario en vez de actuar (issue #3).
      */
     private suspend fun resolve(name: String): Product? {
         val query = name.trim()
@@ -104,7 +104,10 @@ class InventoryTools(private val repository: InventoryRepository) {
         if (matches.size > 1) {
             throw IllegalStateException("\"$query\" es ambiguo, coincide con: ${matches.joinToString { it.name }}")
         }
-        return matches.firstOrNull()
+        matches.singleOrNull()?.let {
+            throw IllegalStateException("No hay ningún producto llamado \"$query\"; el más parecido es \"${it.name}\". Hay que preguntar si se refiere a ese.")
+        }
+        return null
     }
 
     private suspend fun summary(): JSONObject {
