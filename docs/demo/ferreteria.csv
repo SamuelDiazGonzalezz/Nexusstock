@@ -1,0 +1,63 @@
+﻿nombre;categorias;cantidad;stock_minimo;precio
+Tornillos M4 x 20 mm (caja 100);Tornillería;42;10;3,95
+Tornillos M6 x 30 mm (caja 100);Tornillería;8;10;5,40
+Tornillos para madera 4 x 40 mm (caja 200);Tornillería|Madera;25;8;6,20
+Tornillos autorroscantes 3,5 x 25 mm (caja 200);Tornillería;30;8;4,75
+Tuercas M6 (bolsa 50);Tornillería;15;5;2,30
+Tuercas M8 (bolsa 50);Tornillería;3;5;2,90
+Arandelas planas M8 (bolsa 100);Tornillería;20;5;1,85
+Tacos de nailon 8 mm (bolsa 100);Tornillería|Fijaciones;50;10;3,10
+Tacos de nailon 6 mm (bolsa 100);Tornillería|Fijaciones;4;10;2,60
+Pernos de anclaje M10;Fijaciones;60;20;0,85
+Clavos de acero 40 mm (caja 500 g);Fijaciones;18;6;2,45
+Escarpias doradas (bolsa 20);Fijaciones;35;10;1,20
+Martillo de carpintero 500 g;Herramientas manuales;12;4;14,90
+Destornillador plano 6 mm;Herramientas manuales;20;6;4,50
+Destornillador de estrella PH2;Herramientas manuales;22;6;4,50
+Juego de destornilladores de precisión (12 piezas);Herramientas manuales;6;3;18,95
+Alicates universales 180 mm;Herramientas manuales;9;4;11,30
+Alicates de corte diagonal 160 mm;Herramientas manuales;2;4;10,80
+Llave inglesa 250 mm;Herramientas manuales;7;3;16,40
+Juego de llaves Allen (9 piezas);Herramientas manuales;14;5;7,95
+Juego de llaves combinadas 8-19 mm;Herramientas manuales;5;2;34,90
+Sierra de costilla 300 mm;Herramientas manuales|Madera;6;2;12,60
+Cúter con cuchilla de 18 mm;Herramientas manuales;30;10;3,25
+Cuchillas de recambio 18 mm (pack 10);Herramientas manuales;1;5;2,95
+Taladro percutor 750 W;Herramientas eléctricas;4;2;69,90
+Atornillador a batería 18 V;Herramientas eléctricas;3;2;89,00
+Amoladora angular 125 mm;Herramientas eléctricas;2;2;54,50
+Lijadora orbital 300 W;Herramientas eléctricas|Madera;3;1;49,95
+Juego de brocas para metal HSS (19 piezas);Herramientas eléctricas|Accesorios;10;4;15,90
+Juego de brocas para pared (5 piezas);Herramientas eléctricas|Accesorios;12;4;8,40
+Discos de corte para metal 125 mm (pack 5);Accesorios;0;5;6,75
+Lijas de grano 120 (pack 10);Accesorios|Madera;26;8;4,20
+Cinta métrica 5 m;Medición;18;5;6,90
+Nivel de burbuja 60 cm;Medición;8;3;12,50
+Escuadra de carpintero 30 cm;Medición|Madera;5;2;7,80
+Cinta americana gris 50 m;Adhesivos;24;8;5,60
+Cinta de carrocero 25 mm;Adhesivos|Pintura;40;12;1,95
+Silicona transparente 280 ml;Adhesivos|Fontanería;16;6;4,35
+Pegamento de contacto 125 ml;Adhesivos;11;4;5,10
+Cola blanca para madera 250 g;Adhesivos|Madera;9;3;3,80
+Pintura plástica blanca 4 L;Pintura;14;4;21,90
+Esmalte negro brillo 750 ml;Pintura;6;3;12,40
+Brocha plana 50 mm;Pintura;22;6;3,40
+Rodillo de pintura 22 cm;Pintura;10;4;6,95
+Disolvente universal 1 L;Pintura;2;3;5,25
+"Llave de paso 1/2""";Fontanería;12;4;8,90
+Cinta de teflón 12 mm;Fontanería;45;15;0,95
+Manguera de jardín 15 m;Fontanería|Jardín;5;2;18,50
+Grifo monomando de cocina;Fontanería;3;1;59,00
+Bombilla LED E27 10 W;Electricidad;60;20;2,95
+Regleta 4 enchufes con interruptor;Electricidad;14;5;9,80
+Cable eléctrico 2,5 mm² (rollo 100 m);Electricidad;2;2;64,00
+Cinta aislante negra;Electricidad|Adhesivos;38;10;1,10
+Pilas alcalinas AA (pack 4);Electricidad;7;10;4,60
+Candado de latón 40 mm;Cerrajería;15;5;8,25
+Bisagra de acero 80 mm (par);Cerrajería|Madera;20;6;3,70
+Cerrojo de seguridad 100 mm;Cerrajería;6;2;13,40
+Guantes de trabajo de nitrilo (talla 9);Protección;34;10;2,80
+Gafas de protección;Protección;12;4;4,95
+Mascarillas FFP2 (caja 20);Protección;0;3;11,90
+Tijeras de podar;Jardín;8;3;13,75
+Escalera de aluminio 5 peldaños;Escaleras;2;1;74,90
